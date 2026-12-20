@@ -41,7 +41,7 @@ def Run(folders):
             open(out + ".map","w").write(note + "\n")
             if not os.path.exists(out):
                 open(out,"w").close()
-            n = sum(1 for _ in open(out))
+            n = sum(1 for l in open(out) if int(l.split()[0],16) >= 0x1000)     # As reported : $1000 up.
             print("{0:<10} {1:<60} {2}".format(folder,cart,"{0} addresses".format(n) if n else "clean"),flush = True)
 
 ROMS = os.path.join(ROOT,"roms")
@@ -88,7 +88,8 @@ def Report():
             entries = []
             for line in open(out):
                 w = line.split()
-                entries.append((int(w[0],16),w[1],int(w[2],16),int(w[3],16),int(w[4],16)))
+                if int(w[0],16) >= 0x1000:                                      # Below $1000 : not reported.
+                    entries.append((int(w[0],16),w[1],int(w[2],16),int(w[3],16),int(w[4],16)))
             log = open(out + ".log").read() if os.path.exists(out + ".log") else ""
             note = open(out + ".map").read().strip() if os.path.exists(out + ".map") else "?"
             results.append((cart,entries,note))
@@ -100,7 +101,7 @@ def Report():
           "(`-autoplay` : keypad 1 and Enter for the first 20 seconds, then the disc, the buttons and keys). "
           "Every write to an address with nothing there, or to ROM (the Exec, the GROM or the cartridge), "
           "was recorded (`-badwrites`). Writes to the GRAM aliases ($7800, $B800, $F800 ...) are not counted : "
-          "they are real GRAM writes.".format(FRAMES),"",
+          "they are real GRAM writes. Writes below $1000 are not reported.".format(FRAMES),"",
           "The Intellivoice was fitted (its ROM built in), and the ECS hardware (the default : its second PSG "
           "at $00F0-$00FF, UART at $00E0-$00E3, 2K RAM at $4000-$47FF, page switching ; not its ROM).","",
           "The .bin / .int files have no addresses in them : the emulator finds each one's layout by the CRC "
@@ -115,19 +116,13 @@ def Report():
         areas = sorted(set(Area(e[0]) for e in entries))
         md.append("| {0} | {1} | {2} | {3} | {4} |".format(cart.replace("|","/"),len(entries),sum(e[2] for e in entries),", ".join(areas),note))
     md += ["","## Notes","",
-           "- **Clearing $0040-$00FF.** The Super Pro games (Body Slam, Chip Shot, Deep Pockets, Pole Position, "
-           "Spiker!, Stadium Mud Buggies, Super Pro Decathlon) and Tetris write 0 once to each address from $0040 "
-           "to $00EF, missing out the Intellivoice ($0080-$0081) and the ECS's UART ($00E0-$00E3) : 170 writes "
-           "to addresses with nothing there. Harmless.",
-           "- **$0360-$0FFF** : a handful of writes just past the 16 bit RAM, in many games (Dracula, Dragonfire, "
-           "Fathom, Ice Trek, Safecracker, Swords and Serpents, Tropical Trouble, White Water!, Venture, River Raid ...) : "
-           "most likely a table or clear loop overrunning the RAM by a little. Harmless on the console.",
            "- **Probably the layout, not the cartridge** : the Intellicart .bin demos (their .rom copies, which carry "
            "their own layout, are clean), Minotaur v1.1.bin and IntyOS are not in the layout table, so ran with the "
            "default layout. They write to cartridge space that is RAM, or ROM at another address, on the cartridge "
            "they were made for.",
-           "- **World Series Major League Baseball** needs the ECS's ROM, which is not used, so it does not get "
-           "going (a black screen) : its result means little.",
+           "- **ECS titles** (World Series Major League Baseball, Melody Blaster, Mind Strike!, The Jetsons, "
+           "Scooby Doo, Mr. Basic, Number Jumble, Game Factory) need the ECS's ROM, which is not used : the layout "
+           "table marks them noecs, so they run on a console with no ECS hardware, and may not get going.",
            "- **B-17 Bomber** writes to the Exec ROM ($1000-$102E, about 1300 writes from $5429 / $543E) : a "
            "real write to ROM, ignored by the console.",
            "","## Details","",

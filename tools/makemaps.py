@@ -12,6 +12,10 @@
 #           5000+2000       ROM : 0x2000 words at $5000
 #           F000+1000p1     ROM : page 1 of the segment at $F000 (ECS style page switching)
 #           r8800+0800      8 bit RAM : 0x800 words at $8800 (uses none of the file)
+#           noecs           the ECS hardware is not fitted for it : it needs the ECS's ROM,
+#                           which is never used (MAME's ECS titles : its hash file's last
+#                           field 1, but not the homebrew Song Players, which only use the
+#                           ECS's PSG)
 #
 import os,re,sys
 
@@ -23,9 +27,10 @@ DEFAULT = "5000+2000 D000+1000 F000+1000"
 #       From MAME's software lists (intvecs.xml), checked against roms/ by CRC of each piece.
 #
 EXTRA = {
-    0xc2063c08:("World Series Major League Baseball","5000+2000 D000+2000 F000+1000 F000+1000p1"),
-    0xa12c27e1:("World Series Major League Baseball (2)","5000+2000 D000+2000 F000+1000 F000+1000p1"),
-    0xce8fc699:("Game Factory","5000+2000 9000+2000 r8800+0800"),
+    0xc2063c08:("World Series Major League Baseball","5000+2000 D000+2000 F000+1000 F000+1000p1 noecs"),
+    0xa12c27e1:("World Series Major League Baseball (2)","5000+2000 D000+2000 F000+1000 F000+1000p1 noecs"),
+    0xce8fc699:("Game Factory","5000+2000 9000+2000 r8800+0800 noecs"),
+    0xe5d1a8d2:("Number Jumble",DEFAULT + " noecs"),
 }
 
 def Segment(code):
@@ -49,6 +54,8 @@ def FromHsi():
             a,n = Segment(v[5])
             items.append("r{0:04X}+{1:04X}".format(a,n))
         layout = " ".join(items)
+        if v[6] == 1 and not name.startswith("Song Player"):                    # Needs the ECS's ROM.
+            layout += " noecs"
         if layout != DEFAULT:
             table[int(crc,16)] = (name,layout)
     return table
@@ -58,7 +65,8 @@ table.update(EXTRA)
 out = ["// *******************************************************************************************",
        "//",
        "//      cartmaps.c : raw cartridge layouts by CRC-32, made by tools/makemaps.py : do not edit.",
-       "//      Items : AAAA+NNNN (ROM, NNNN words at AAAA), with pN (page N), rAAAA+NNNN (8 bit RAM).",
+       "//      Items : AAAA+NNNN (ROM, NNNN words at AAAA), with pN (page N), rAAAA+NNNN (8 bit RAM),",
+       "//      noecs (no ECS hardware : it needs the ECS ROM, which is not used).",
        "//",
        "// *******************************************************************************************",
        "",

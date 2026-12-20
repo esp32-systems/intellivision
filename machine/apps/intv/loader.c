@@ -235,9 +235,11 @@ static uint32_t CRC32(const uint8_t *data,int32_t size) {
 
 /**
  * @brief      A .bin or .int file in fileData, by its layout : items "AAAA+NNNN" (NNNN words
- *             of the file at AAAA), with "pN" after (page N of that 4K segment), or
- *             "rAAAA+NNNN" (8 bit RAM, using none of the file).
+ *             of the file at AAAA), with "pN" after (page N of that 4K segment),
+ *             "rAAAA+NNNN" (8 bit RAM, using none of the file), or "noecs".
  */
+static bool noECS = false;                                                          // The layout's "noecs".
+
 static bool LoadBin(int32_t size) {
     int32_t words = size / 2;
     uint32_t crc = CRC32(fileData,size);
@@ -250,6 +252,11 @@ static bool LoadBin(int32_t size) {
     while (*t != '\0') {
         while (*t == ' ') t++;
         if (*t == '\0') break;
+        if (strncmp(t,"noecs",5) == 0) {                                           // Needs the ECS's ROM : so no
+            noECS = true;t += 5;                                                    // ECS hardware.
+            LOG("This cartridge needs the ECS's ROM, which is not used : no ECS hardware.");
+            continue;
+        }
         bool ram = (*t == 'r');
         if (ram) t++;
         char *end;
@@ -280,6 +287,7 @@ static bool hasCartridge = false;
 
 static bool LoadCartridge(int argc,char *argv[]) {
     hasCartridge = false;
+    noECS = false;
     const char *cart = Option(argc,argv,"-cart",NULL);
     static const char *defaults[] = { "cart.rom","cart.bin","cart.int" };
     int32_t size = -1;
@@ -304,6 +312,14 @@ static bool LoadCartridge(int argc,char *argv[]) {
  */
 bool LDRHasCartridge(void) {
     return hasCartridge;
+}
+
+/**
+ * @return     true if the last cartridge loaded needs the ECS's ROM (its layout's "noecs") : so
+ *             the ECS hardware is not fitted for it.
+ */
+bool LDRCartridgeNoECS(void) {
+    return noECS;
 }
 
 /**

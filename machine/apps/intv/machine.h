@@ -44,6 +44,7 @@ void MEMStoreGROM(int offset,uint8_t data);                                     
 bool LDRLoad(int argc,char *argv[]);
 const uint8_t *LDRVoiceROM(void);                                                   // The Intellivoice ROM, NULL : none.
 bool LDRHasCartridge(void);                                                         // The last LDRLoad had one.
+bool LDRCartridgeNoECS(void);                                                       // It needs the ECS ROM : no ECS.
 
 //
 //      The ECS (ecs.c) : paged ROM, RAM, the second PSG with the keyboard, the UART.

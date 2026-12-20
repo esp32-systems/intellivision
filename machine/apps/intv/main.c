@@ -449,7 +449,8 @@ static bool StartMachine(int argc,char *argv[]) {
     ResetMemory();
     ECSClear(memory,memoryType);
     loaded = LDRLoad(optionCount,optionList);                                       // Exec, GROM, the cartridge.
-    ECSFit(!Flag(optionCount,optionList,"-noecs"));                                 // The ECS's hardware : -noecs, none.
+    ECSFit(!Flag(optionCount,optionList,"-noecs") && !LDRCartridgeNoECS());         // The ECS's hardware : -noecs, or a
+                                                                                    // cartridge needing its ROM : none.
     bool romsLoaded = loaded;
     if (!LDRHasCartridge()) loaded = false;                                         // No cartridge : nothing to run.
     CPUReset();
