@@ -28,7 +28,7 @@ The boot ROM contains the default GROM characters, and copies them into the GROM
 
 Proposed design, to be agreed.
 
-A new STIC, whose registers are 16 bits wide, is at $0F00-$0FFF. The old STIC ($0000-$003F) is unchanged but disabled : writing to it has no effect. It has 32 MOBs, each in the same four register format as now (X, Y, attribute, collision). Collisions work only for MOBs 0-13. The flag bits in X and Y move up, so that both positions run from 0 to 1023.
+A new STIC, whose registers are 16 bits wide, is at $0F00-$0FFF. The old STIC ($0000-$003F) is unchanged but disabled : writing to it has no effect, and reading it returns whatever an undefined address returns. It has 32 MOBs, each in the same four register format as now (X, Y, attribute, collision). Collisions work only for MOBs 0-13. The flag bits in X and Y move up, so that both positions run from 0 to 1023.
 
 ### Register map (enhanced system enabled)
 
@@ -38,7 +38,7 @@ A new STIC, whose registers are 16 bits wide, is at $0F00-$0FFF. The old STIC ($
 | `$0F20–$0F3F` | MOB 0-31 Y |
 | `$0F40–$0F5F` | MOB 0-31 attribute |
 | `$0F60–$0F7F` | MOB 0-31 collision (MOBs 0-13 only) |
-| `$0FC0` | Active display strobe (was $20) |
+| `$0FC0` | Unused : the display is turned on by bit 5 of the mode control register (was the active display strobe, $20) |
 | `$0FC1` | Mode select strobe (was $21) |
 | `$0FC2` | Mode control register (new, write only) |
 | `$0FC3` | GROM address (new) |
@@ -52,7 +52,7 @@ A new STIC, whose registers are 16 bits wide, is at $0F00-$0FFF. The old STIC ($
 
 The 32 MOBs need 128 registers, more than the old STIC's 64, so the other registers move up to $0FC0-$0FDF. Each kind of register stays in a block, as now, so MOB n's X is at $0F00+n, its Y at $0F20+n, and so on.
 
-The registers and the tables (GROM, GRAM, card table) can be read and written at any time, not only in the VBlank periods.
+The registers and the tables (GROM, GRAM, card table) can be read and written at any time, not only in the VBlank periods. There is still a VBlank. The unused registers in $0F00-$0FFF read 0, and writes to them are ignored.
 
 ### MOB X ($0F00-$0F1F)
 
@@ -77,7 +77,7 @@ The registers and the tables (GROM, GRAM, card table) can be read and written at
 | 14 | Y flip (was bit 11) |
 | 15 | Unused, reads 0 |
 
-As now, a MOB's rows are half the height of a card's rows : an 8 line MOB is half a card high unless double height is set.
+By default, as now, a MOB's rows are half the height of a card's rows : an 8 line MOB is half a card high unless double height is set. Bit 4 of the mode control register makes each MOB row one full pixel row of the mode instead, so an 8 line MOB is a card high.
 
 As now, the visible area starts at X = 8 and Y = 8 (in pixels of the mode) : a MOB at 0 is off the screen.
 
@@ -103,22 +103,42 @@ MOBs 14-31 take no part in collisions : their collision registers ($0F6E-$0F7F) 
 
 ### Mode control register ($0FC2)
 
-Sets the size of the card table (BACKTAB). The MOB positions scale with it, one unit being one pixel of the mode.
+Sets the size of the card table (BACKTAB), by scaling it horizontally and vertically. The MOB positions scale with it, one unit being one pixel of the mode.
 
-| Bits 0-1 | Card table | Pixels | MOB X range | MOB Y range |
-|---|---|---|---|---|
-| 0 | 20 x 12 (as now) | 160 x 96 | 0-159 | 0-95 |
-| 1 | 40 x 24 (doubled) | 320 x 192 | 0-319 | 0-191 |
-| 2 | 80 x 48 (quadrupled) | 640 x 384 | 0-639 | 0-383 |
-| 3 | Do not use (taken as mode 2) | | | |
+| Bits | Meaning |
+|---|---|
+| 0-1 | Horizontal scale : 00 x1, 01 x2, 10 x4, 11 x8 |
+| 2-3 | Vertical scale : 00 x1, 01 x2, 10 x4, 11 x8 |
+| 4 | MOB line height : 0 half a pixel row of the mode (as now), 1 one pixel row of the mode |
+| 5 | Display on : 0 off (at reset), 1 on |
+| 6-15 | Ignored |
 
-Write only. Bits 2-15 are ignored. Mode 3 (bits 0-1 = 11) is taken as mode 2. Reading it always returns 0.
+Only x1, x2 and x4 are supported horizontally, and x1 and x2 vertically. Any other setting (horizontal x8, vertical x4 or x8) makes the whole register 0 : 20 x 12, half height MOB lines, display off.
 
-MOB sizes are in pixels of the mode, so in 80 x 48 a MOB is visibly a quarter of the size it is in 20 x 12. Double width doubles the width, quadruple width quadruples it, and the same for the heights.
+The display is off until bit 5 is set. The program must set the address registers before it turns the display on.
+
+| Horizontal | Columns | Pixels across | MOB X range |
+|---|---|---|---|
+| x1 | 20 (as now) | 160 | 8-167 |
+| x2 | 40 | 320 | 8-327 |
+| x4 | 80 | 640 | 8-647 |
+
+| Vertical | Rows | Pixels down | MOB Y range |
+|---|---|---|---|
+| x1 | 12 (as now) | 96 | 8-103 |
+| x2 | 24 | 192 | 8-199 |
+
+So the card table is 20, 40 or 80 cards across and 12 or 24 down : 240 to 1920 words.
+
+Write only : reading it always returns 0.
+
+MOB sizes are in pixels of the mode, so at x4 horizontally a MOB is visibly a quarter of the width it is at x1, and at x2 vertically half the height. Double width doubles the width, quadruple width quadruples it, and the same for the heights.
 
 Scrolling is in pixels of the mode : the horizontal and vertical delays (0-7) shift by pixels of the mode.
 
 The border extension hides one card column / row of the mode.
+
+At x4 horizontally the 80 columns fill the 640 pixel width of the screen, so there is no left or right border.
 
 ### Address registers ($0FC3-$0FC5)
 
@@ -127,7 +147,7 @@ Where the STIC finds its tables. Each holds a 16 bit address, the first word of 
 | Address | Table | Size |
 |---|---|---|
 | `$0FC3` | GROM : cards with attribute bit 11 = 0 | 256 cards, 2048 words |
-| `$0FC4` | GRAM : cards with attribute bit 11 = 1 | 64 cards, 512 words |
-| `$0FC5` | Card table (BACKTAB) | 240, 960 or 3840 words, by the mode |
+| `$0FC4` | GRAM : cards with attribute bit 11 = 1 | 256 cards, 2048 words |
+| `$0FC5` | Card table (BACKTAB) | 240 to 1920 words, by the mode |
 
-The GROM and GRAM keep their sizes : 256 cards and 64 cards. Cards stay 8 bits wide in the 16 bit RAM.
+The GROM has 256 cards, as now. The GRAM has 256 cards (was 64) : card numbers 0-255 in the MOB attribute registers and in Color Stack mode. In Foreground / Background mode card table bits 9-10 are a colour, so only GRAM cards 0-63 can be used there, as now. Cards stay 8 bits wide in the 16 bit RAM.
