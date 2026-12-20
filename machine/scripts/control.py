@@ -16,7 +16,7 @@
 #
 #       The machine options are the emulator's own command line options (apps/intv/help.txt):
 #
-#           control.py -cart "Astrosmash (1981) (Mattel).int"
+#           control.py -cart "astrosmash.int"
 #
 #       uploads the files they name to the storage (SD card), with a .cfg beside a cartridge,
 #       and has the emulator load them and start, as build/intv -cart ... would. The two are
@@ -291,7 +291,7 @@ def Main():
   pause, resume                 stop and start the emulation
 
 Machine options (the emulator's own) upload the files they name and start them, before
-any command : control.py -cart "Astrosmash (1981) (Mattel).int" runs it.
+any command : control.py -cart "astrosmash.int" runs it.
 Numbers are hex : $1000, 0x1000 and 1000 are the same ; #4096 is decimal."""
     parser = argparse.ArgumentParser(description = "Control the Intellivision emulator, on the board or in the runtime.",
         formatter_class = argparse.RawDescriptionHelpFormatter,epilog = commands)

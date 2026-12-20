@@ -4,7 +4,7 @@
 #
 #           /exec.bin, /grom.bin    the Exec and GROM (the loader's defaults)
 #           /system/                the other system ROMs (Intellivoice BIOS, ECS, Sears)
-#           /carts/<A-Bo>/...       the cartridges, in alphabetical groups of about 20
+#           /carts/<a-c>/...        the cartridges, in folders of whole first letters (about 20 each)
 #
 #       sdcard.py show              print the layout
 #       sdcard.py local <dir>       make it in a directory (the runtime's -storage)
@@ -14,56 +14,43 @@ import os,shutil,sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROMS = os.path.join(ROOT,"roms")
-TARGET = 15                                                                     # Cartridges in a folder,
-LIMIT = 26                                                                      # at most.
+TARGET = 20                                                                     # Cartridges in a folder,
+LIMIT = 40                                                                      # at most.
 
 SYSTEM = {                                                                      # name in roms/ : where it goes
-    "Executive ROM, The (1978) (Mattel).int":"exec.bin",
-    "GROM, The (1978) (General Instruments) [!].int":"grom.bin",
-    "IntelliVoice BIOS (1981) (Mattel).int":"system/IntelliVoice BIOS (1981) (Mattel).int",
-    "Entertainment Computer System EXEC-BASIC (1978) (Mattel) [!].int":"system/Entertainment Computer System EXEC-BASIC (1978) (Mattel) [!].int",
-    "Sears Super Video Arcade BIOS (1978) (Sears) [!].int":"system/Sears Super Video Arcade BIOS (1978) (Sears) [!].int",
+    "executive rom, the.int":"exec.bin",
+    "grom, the.int":"grom.bin",
+    "intellivoice bios.int":"system/intellivoice bios.int",
+    "entertainment computer system exec-basic.int":"system/entertainment computer system exec-basic.int",
+    "sears super video arcade bios.int":"system/sears super video arcade bios.int",
 }
 
-def Key(name):
-    return name.upper()
-
-def Prefix(name,n):
-    p = "".join(c for c in name if c.isalnum())[:n]
-    return p[:1].upper() + p[1:].lower()
+def Letter(name):
+    """The letter a name is filed under : its first, a for a digit or anything else."""
+    c = name[:1].lower()
+    return c if "a" <= c <= "z" else "a"
 
 def Groups(names):
-    """The cartridges in alphabetical groups of TARGET to LIMIT : each split where the
-    names on either side differ soonest (a change of first letter if there is one)."""
-    def Split(a,b):                                                             # Letters that tell a and b apart
-        n = 1
-        while n < 8 and Prefix(a,n) == Prefix(b,n):
-            n += 1
-        return n
-    names = sorted(names,key = Key)
-    best = {len(names):(0,None)}                                                # From k to the end : the least cost,
-    for k in range(len(names) - 1,-1,-1):                                       # and where its first group ends.
-        options = []
-        for end in range(k + TARGET,k + LIMIT + 1):
-            if end > len(names) or end not in best:
-                continue
-            cost = 0 if end == len(names) else Split(names[end-1],names[end]) ** 2
-            options.append((cost + best[end][0],end))
-        if len(names) - k <= LIMIT and len(names) - k < TARGET:                 # (The last, if it is small.)
-            options.append((0,len(names)))
-        if options:
-            best[k] = min(options)
-    groups,start = [],0
-    while start < len(names):
+    """The cartridges in folders of whole first letters (a-c, d, e-g ...), the sizes as near
+    TARGET as they can be : [(folder,[names])]"""
+    letters = sorted(set(Letter(n) for n in names))
+    count = {c:sum(1 for n in names if Letter(n) == c) for c in letters}
+    best = {len(letters):(0,None)}                                              # From letter k on : the least cost,
+    for k in range(len(letters) - 1,-1,-1):                                     # and where its first folder ends.
+        options,size = [],0
+        for end in range(k + 1,len(letters) + 1):
+            size += count[letters[end-1]]
+            options.append(((size - TARGET) ** 2 + best[end][0],end))
+            if size >= LIMIT:
+                break
+        best[k] = min(options)
+    out,start = [],0
+    while start < len(letters):
         end = best[start][1]
-        groups.append(names[start:end])
+        a,b = letters[start],letters[end-1]
+        group = sorted((n for n in names if a <= Letter(n) <= b),key = str.lower)
+        out.append((a if a == b else a + "-" + b,group))
         start = end
-    out = []
-    for i,g in enumerate(groups):                                               # Named by the first and the last,
-        left = Split(groups[i-1][-1],g[0]) if i > 0 else 1                     # with as many letters as tell them
-        right = Split(g[-1],groups[i+1][0]) if i + 1 < len(groups) else 1      # from the folders either side.
-        a,b = Prefix(g[0],left),Prefix(g[-1],right)
-        out.append((a if a == b else a + "-" + b,g))
     return out
 
 def Layout():

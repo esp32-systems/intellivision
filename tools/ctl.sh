@@ -6,5 +6,5 @@ T=$(cd "$(dirname "$0")" && pwd); R=$(dirname "$T"); cart=$1; shot=$2; ms=$3; sh
 xvfb-run -a -s "-screen 0 1024x768x24" sh -c '
 T=$0; R=$1; cart=$2; shot=$3; ms=$4; shift 4
 python3 "$T/keys.py" "$@" & P=$!
-SDL_VIDEODRIVER=x11 timeout 60 "$R/build/intv" -time "$ms" -screenshot "$shot" -exec "$R/roms/Executive ROM, The (1978) (Mattel).int" -grom "$R/roms/GROM, The (1978) (General Instruments) [!].int" -cart "$cart" >/dev/null 2>&1
+SDL_VIDEODRIVER=x11 timeout 60 "$R/build/intv" -time "$ms" -screenshot "$shot" -exec "$R/roms/executive rom, the.int" -grom "$R/roms/grom, the.int" -cart "$cart" >/dev/null 2>&1
 kill $P 2>/dev/null' "$T" "$R" "$cart" "$shot" "$ms" "$@"

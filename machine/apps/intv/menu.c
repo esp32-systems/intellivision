@@ -17,27 +17,36 @@
 //      Backspace (or Left) : up a directory.
 //      Esc or F7 : close the menu.
 //
-//      The text is 40 x 30 characters of 16 x 16 pixels (the 8 x 8 system font, twice the
-//      size), made when anything changes ; the overlay (VIDSetOverlay) only draws it.
+//      It is a small box in the middle of the screen, as studio4's : 16 x 16 characters (the
+//      8 x 8 system font, twice the size). The box is made when anything changes, in the
+//      screen not shown, and the two swapped ; the overlay (VIDSetOverlay, which the board
+//      calls from the display task) only draws the one shown, never one half made.
 //
 // *******************************************************************************************
 
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <stdio.h>
+#include <stdarg.h>
 
 #include "intv.h"
 #include "machine.h"
 
-#define COLUMNS     (40)
-#define ROWS        (30)
-#define LIST_TOP    (3)                                                             // Rows of the list
-#define LIST_ROWS   (24)
+#define COLS        (30)                                                            // Characters across the box,
+#define ROWS        (24)                                                            // lines in it at most,
+#define LIST_ROWS   (10)                                                            // files shown at once.
+#define CHAR_SIZE   (16)
+#define BORDER      (8)
 #define MAX_ENTRIES (256)
 
-#define INK         (7)                                                             // White
-#define PAPER       (1)                                                             // on blue ;
-#define TITLE       (6)                                                             // yellow titles.
+#define C_TEXT      (7)                                                             // STIC colours : white,
+#define C_TITLE     (6)                                                             // yellow,
+#define C_HELP      (9)                                                             // cyan,
+#define C_ERROR     (2)                                                             // red,
+#define C_DIR       (5)                                                             // green (directories),
+#define C_BAR       (1)                                                             // blue (the cursor),
+#define C_BOX       (0)                                                             // black.
 
 #define KEY_ENTER   (0x28)                                                          // USB key codes
 #define KEY_ESCAPE  (0x29)
@@ -62,8 +71,16 @@ static int entryCount = 0,selected = 0,first = 0;                               
 static char directory[FS_MAXFILENAMESIZE+1] = "";                                   // "" : not looked at yet.
 static bool open = false;
 
-static char screen[ROWS][COLUMNS];                                                  // What the overlay draws,
-static uint8_t ink[ROWS],paper[ROWS];                                               // each row's colours.
+typedef struct {
+    char text[ROWS][COLS+1];                                                        // What the box shows,
+    uint8_t colour[ROWS];                                                           // each line's colour,
+    int rows;                                                                       // how many lines,
+    int cursor;                                                                     // the line with the cursor bar.
+} SCREEN;
+
+static SCREEN screens[2];                                                           // The one shown, and the one made.
+static volatile int shown = 0;
+static SCREEN *build = &screens[1];
 
 // *******************************************************************************************
 //
@@ -72,48 +89,78 @@ static uint8_t ink[ROWS],paper[ROWS];                                           
 // *******************************************************************************************
 
 /**
- * @brief      The overlay : a line of the menu, over the picture.
+ * @brief      The overlay : line y of the box, over the picture.
  */
 static void Overlay(int y,uint8_t *pixels) {
-    static const uint8_t *font = NULL;
-    if (font == NULL) font = DSPGetSystemFont();
-    int row = y / 16,line = (y % 16) / 2;
-    for (int column = 0;column < COLUMNS;column++) {
-        uint8_t bits = font[(uint8_t)screen[row][column] * 8 + line];
-        uint8_t *p = pixels + column * 16;
-        for (int x = 0;x < 8;x++,bits <<= 1)
-            p[x*2] = p[x*2+1] = (bits & 0x80) ? ink[row] : paper[row];
+    const SCREEN *s = &screens[shown];
+    int height = s->rows * CHAR_SIZE + BORDER * 2,width = COLS * CHAR_SIZE + BORDER * 2;
+    int top = (VID_HEIGHT - height) / 2,left = (VID_WIDTH - width) / 2;
+    if (y < top || y >= top + height) return;
+    uint8_t *p = pixels + left;
+    if (y < top + 2 || y >= top + height - 2) {                                     // The frame, top and bottom.
+        memset(p,C_TEXT,width);return;
+    }
+    memset(p,C_BOX,width);
+    p[0] = p[1] = p[width-1] = p[width-2] = C_TEXT;                                 // The frame, sides.
+    int line = y - top - BORDER;
+    if (line < 0 || line >= s->rows * CHAR_SIZE) return;
+    int row = line / CHAR_SIZE;
+    uint8_t ink = s->colour[row],paper = C_BOX;
+    if (row == s->cursor) {
+        paper = C_BAR;
+        memset(p + BORDER - 4,C_BAR,COLS * CHAR_SIZE + 8);
+    }
+    const uint8_t *font = DSPGetSystemFont() + ((line % CHAR_SIZE) / 2);            // Each font line twice.
+    p += BORDER;
+    for (int c = 0;c < COLS && s->text[row][c] != '\0';c++) {
+        uint8_t bits = font[(uint8_t)s->text[row][c] * 8];
+        for (int b = 0;b < 8;b++) {
+            p[0] = p[1] = (bits & 0x80) ? ink : paper;
+            p += 2;bits <<= 1;
+        }
     }
 }
 
 /**
- * @brief      Put text on a row, from a column, cut to fit.
+ * @brief      Add a line to the box being made.
  */
-static void Text(int row,int column,const char *text) {
-    while (*text != '\0' && column < COLUMNS - 1) screen[row][column++] = *text++;
+static void Line(uint8_t ink,const char *format,...) __attribute__((format(printf,2,3)));
+static void Line(uint8_t ink,const char *format,...) {
+    if (build->rows >= ROWS) return;
+    va_list args;
+    va_start(args,format);
+    vsnprintf(build->text[build->rows],COLS+1,format,args);
+    va_end(args);
+    build->colour[build->rows++] = ink;
 }
 
 /**
- * @brief      Make the menu's text, from the directory and the choice.
+ * @brief      Make the box, from the directory and the choice, and show it.
  */
 static void Redraw(void) {
-    memset(screen,' ',sizeof(screen));
-    memset(ink,INK,sizeof(ink));memset(paper,PAPER,sizeof(paper));
-    Text(1,1,"Cartridges");
-    ink[1] = TITLE;
-    Text(1,12,directory[0] == '\0' ? "/" : directory);
+    memset(build,0,sizeof(SCREEN));build->cursor = -1;
+    Line(C_TITLE," Load a cartridge");
+    Line(C_TEXT," From : %.22s",directory[0] == '\0' ? "/" : directory);
+    Line(C_TEXT,"%s","");
     if (selected < first) first = selected;
     if (selected >= first + LIST_ROWS) first = selected - LIST_ROWS + 1;
-    for (int i = 0;i < LIST_ROWS && first + i < entryCount;i++) {
-        ENTRY *e = &entries[first + i];
-        int row = LIST_TOP + i;
-        Text(row,2,e->name);
-        if (e->isDirectory) Text(row,2 + strlen(e->name),"/");
-        if (first + i == selected) { ink[row] = PAPER;paper[row] = INK; }
+    if (entryCount == 0) Line(C_ERROR,"  No cartridges here.");
+    for (int i = first;i < entryCount && i < first + LIST_ROWS;i++) {
+        if (i == selected) build->cursor = build->rows;
+        ENTRY *e = &entries[i];
+        if (e->isDirectory) Line(C_DIR,"  %.26s/",e->name);
+        else {
+            const char *dot = strrchr(e->name,'.');                                 // (Not its .int)
+            int n = (dot != NULL) ? (int)(dot - e->name) : (int)strlen(e->name);
+            Line(C_TEXT,"  %.*s",n < COLS - 2 ? n : COLS - 2,e->name);
+        }
     }
-    if (entryCount == 0) Text(LIST_TOP,2,"(no cartridges)");
-    Text(28,1,"Enter loads    Bksp up    Esc closes");
-    ink[28] = TITLE;
+    Line(C_TEXT,"%s","");
+    Line(C_HELP," Enter : open or load.");
+    Line(C_HELP," Bksp up, Esc back. %d/%d",entryCount == 0 ? 0 : selected + 1,entryCount);
+    int made = (shown == 0) ? 1 : 0;                                                // Show the one made,
+    shown = made;
+    build = &screens[1 - made];                                                     // make the next in the other.
 }
 
 // *******************************************************************************************

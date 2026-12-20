@@ -37,7 +37,7 @@ The right controller's keypad has no keyboard keys: only Enter, from its gamepad
 
 ## Cartridge menu (F7)
 
-F7 opens the menu, on the PC and the board, and the game stops while it is open. It starts in `/carts` on the storage (the SD card), where the cartridges are in alphabetical folders.
+F7 opens the menu, on the PC and the board, and the game stops while it is open. It is a small box in the middle of the screen. It starts in `/carts` on the storage (the SD card), where the cartridges are in folders by first letter (a-b, c-d, ... t-z).
 
 | Key | Does |
 |---|---|
