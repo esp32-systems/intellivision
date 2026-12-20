@@ -3,6 +3,7 @@
 #       sdcard.py : the storage (SD card) layout, from roms/ :
 #
 #           /exec.bin, /grom.bin    the Exec and GROM (the loader's defaults)
+#           /voice.bin              the Intellivoice ROM (the loader's default : -voice)
 #           /system/                the other system ROMs (Intellivoice BIOS, ECS, Sears)
 #           /carts/<a-c>/...        the cartridges, in folders of whole first letters (about 20 each)
 #
@@ -20,6 +21,7 @@ LIMIT = 40                                                                      
 SYSTEM = {                                                                      # name in roms/ : where it goes
     "executive rom, the.int":"exec.bin",
     "grom, the.int":"grom.bin",
+    "voice.bin":"voice.bin",                                                    # The Intellivoice (SP0256-012).
     "intellivoice bios.int":"system/intellivoice bios.int",
     "entertainment computer system exec-basic.int":"system/entertainment computer system exec-basic.int",
     "sears super video arcade bios.int":"system/sears super video arcade bios.int",

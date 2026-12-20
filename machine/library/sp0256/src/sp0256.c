@@ -251,7 +251,8 @@ static int Amplitude(uint8_t r) {                                               
 static void Decode(void) {
     filter.amplitude = Amplitude(filter.r[R_AMP]);
     filter.period = filter.r[R_PERIOD];
-    filter.count = 0;                                                               // An impulse straight away.
+    filter.count = 0;                                                               // An impulse straight away,
+    memset(filter.z,0,sizeof(filter.z));                                            // into an empty filter.
     for (int i = 0;i < 6;i++) {
         filter.b[i] = Coefficient(filter.r[R_B0 + i * 2]);
         filter.f[i] = Coefficient(filter.r[R_F0 + i * 2]);
@@ -352,6 +353,9 @@ static void Sequence(void) {
  */
 static int16_t NextSample(void) {
     for (int tries = 0;tries < 4;tries++) {
+        bool noiseBit = filter.noise & 1;                                           // The noise generator steps each
+        filter.noise = (uint16_t)((filter.noise >> 1) ^ (noiseBit ? 0x4001 : 0));  // time round (twice when a load
+                                                                                    // ends on this sample).
         if (filter.repeat <= 0) Sequence();
         if (seq.halted) return 0;
         int32_t sample = 0;
@@ -370,9 +374,7 @@ static int16_t NextSample(void) {
                 filter.repeat--;
                 step = true;
             }
-            bool bit = filter.noise & 1;
-            filter.noise = (uint16_t)((filter.noise >> 1) ^ (bit ? 0x4001 : 0));
-            sample = bit ? filter.amplitude : -filter.amplitude;
+            sample = noiseBit ? -filter.amplitude : filter.amplitude;
         }
         if (step) {
             if (filter.interpolate) {
