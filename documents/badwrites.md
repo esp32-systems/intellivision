@@ -8,7 +8,7 @@ The .bin / .int files have no addresses in them : the emulator finds each one's 
 
 This is not a test of whether they work : that is stage 15.
 
-**233 cartridges run, 220 clean, 13 with bad writes.**
+**228 cartridges run, 217 clean, 11 with bad writes.**
 
 ## Summary
 
@@ -22,15 +22,13 @@ This is not a test of whether they work : that is stage 15.
 | mr. basic meets bits 'n bytes 2.int | 2 | 2 | $4000-$4FFF (ECS RAM / cartridge) | 5000+2000 D000+1000 noecs |
 | mr. basic meets bits 'n bytes.int | 2 | 2 | $4000-$4FFF (ECS RAM / cartridge) | 5000+2000 D000+1000 noecs |
 | scooby doo's maze chase.int | 64 | 25110 | $4000-$4FFF (ECS RAM / cartridge) | 5000+2000 9000+2000 noecs |
-| sdk-1600 intellicart bankswitched memory test.bin | 4096 | 4096 | cartridge area $Bxxx | 5000+2000 D000+1000 F000+1000 (not known : the default) |
-| sdk-1600 intellicart bankswitching demo.bin | 31362 | 31362 | $4000-$4FFF (ECS RAM / cartridge), ECS ROM area ($2000-$2FFF), Exec ROM, GROM, cartridge area $5xxx, cartridge area $6xxx, cartridge area $7xxx, cartridge area $8xxx, cartridge area $9xxx, cartridge area $Axxx | 5000+2000 D000+1000 F000+1000 (not known : the default) |
 | sdk-1600 intellicart memory test.bin | 8192 | 8192 | cartridge area $Axxx, cartridge area $Bxxx | 5000+2000 D000+1000 F000+1000 (not known : the default) |
 | world series major league baseball 2.int | 229 | 284 | $4000-$4FFF (ECS RAM / cartridge), cartridge area $Exxx | 5000+2000 D000+2000 F000+1000 F000+1000p1 noecs |
 | world series major league baseball.int | 229 | 284 | $4000-$4FFF (ECS RAM / cartridge), cartridge area $Exxx | 5000+2000 D000+2000 F000+1000 F000+1000p1 noecs |
 
 ## Notes
 
-- **Probably the layout, not the cartridge** : the Intellicart .bin demos (their .rom copies, which carry their own layout, are clean), Minotaur v1.1.bin and IntyOS are not in the layout table, so ran with the default layout. They write to cartridge space that is RAM, or ROM at another address, on the cartridge they were made for.
+- **Probably the layout, not the cartridge** : the Intellicart memory test .bin, Minotaur v1.1.bin and IntyOS are not in the layout table, so ran with the default layout. They write to cartridge space that is RAM, or ROM at another address, on the cartridge they were made for.
 - **ECS titles** (World Series Major League Baseball, Melody Blaster, Mind Strike!, The Jetsons, Scooby Doo, Mr. Basic, Number Jumble, Game Factory) need the ECS's ROM, which is not used : the layout table marks them noecs, so they run on a console with no ECS hardware, and may not get going.
 - **B-17 Bomber** writes to the Exec ROM ($1000-$102E, about 1300 writes from $5429 / $543E) : a real write to ROM, ignored by the console.
 
@@ -87,28 +85,6 @@ Each run of addresses : what is there, how many writes, the first one's PC (the 
 | Addresses | Area | Mapped as | Writes | First PC | First data |
 |---|---|---|---|---|---|
 | $4100-$413F | $4000-$4FFF (ECS RAM / cartridge) | nothing there | 25110 | $173C | $0000 |
-
-### sdk-1600 intellicart bankswitched memory test.bin
-
-| Addresses | Area | Mapped as | Writes | First PC | First data |
-|---|---|---|---|---|---|
-| $B000-$BFFF | cartridge area $Bxxx | nothing there | 4096 | $53F0 | $0000 |
-
-### sdk-1600 intellicart bankswitching demo.bin
-
-| Addresses | Area | Mapped as | Writes | First PC | First data |
-|---|---|---|---|---|---|
-| $1000-$1FFF | Exec ROM | Exec ROM | 4096 | $50E0 | $7EFE |
-| $2000-$2FFF | ECS ROM area ($2000-$2FFF) | nothing there | 4096 | $50E0 | $7EFE |
-| $3000-$37FF | GROM | GROM | 2048 | $50E0 | $7EFE |
-| $4800-$4FFF | $4000-$4FFF (ECS RAM / cartridge) | nothing there | 2048 | $50E0 | $7EFE |
-| $5000-$53FF | cartridge area $5xxx | cartridge ROM | 1024 | $50E0 | $7EFE |
-| $5400-$5FFF | cartridge area $5xxx | nothing there | 3072 | $50E0 | $7EFE |
-| $6000-$6FFF | cartridge area $6xxx | nothing there | 4096 | $50E0 | $7EFE |
-| $7000-$77FF | cartridge area $7xxx | nothing there | 2048 | $50E0 | $7EFE |
-| $8040-$8FFF | cartridge area $8xxx | nothing there | 4032 | $50E0 | $7EFE |
-| $9000-$9FFF | cartridge area $9xxx | nothing there | 4096 | $50E0 | $7EFE |
-| $A000-$A2C1 | cartridge area $Axxx | nothing there | 706 | $50E0 | $7EFE |
 
 ### sdk-1600 intellicart memory test.bin
 

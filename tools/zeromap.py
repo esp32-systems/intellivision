@@ -90,8 +90,6 @@ md = ["# Addresses $0000-$00FF not written","",
       "not written by anything.".format(len(clearers),", ".join(clearers),256 - len(real)),""] + \
       Table(set(range(256)) - real) + [""] + Users() + ["",
       "## Notes","",
-      "- The two Intellicart bank switching demos (.rom) stop at once (they need the Intellicart's bank "
-      "switching, which is not emulated) and write nothing.",
       "- A write counted here may be by one cartridge only : this says nothing writes the others, not how "
       "many write these.",""]
 open(os.path.join(ROOT,"documents","zero.md"),"w").write("\n".join(md))

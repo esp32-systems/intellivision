@@ -116,8 +116,7 @@ def Report():
         areas = sorted(set(Area(e[0]) for e in entries))
         md.append("| {0} | {1} | {2} | {3} | {4} |".format(cart.replace("|","/"),len(entries),sum(e[2] for e in entries),", ".join(areas),note))
     md += ["","## Notes","",
-           "- **Probably the layout, not the cartridge** : the Intellicart .bin demos (their .rom copies, which carry "
-           "their own layout, are clean), Minotaur v1.1.bin and IntyOS are not in the layout table, so ran with the "
+           "- **Probably the layout, not the cartridge** : the Intellicart memory test .bin, Minotaur v1.1.bin and IntyOS are not in the layout table, so ran with the "
            "default layout. They write to cartridge space that is RAM, or ROM at another address, on the cartridge "
            "they were made for.",
            "- **ECS titles** (World Series Major League Baseball, Melody Blaster, Mind Strike!, The Jetsons, "
