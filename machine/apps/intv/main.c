@@ -247,8 +247,8 @@ void CPUWrite(uint16_t address,uint16_t data) {
     if (gramAlias && STICGraphicsAvailable(now))                                    // GRAM's write aliases
         gramData[address & 0x1FF] = data & 0xFF;                                    // ($7800, $B800, $F800).
     if (ECSPageWrite(address,data)) return;                                         // Selects a ROM page.
-    if (badWrites != NULL && !gramAlias) {                                          // -badwrites : nothing there, or
-        MEMTYPE t = memoryType[address];                                            // read only.
+    if (badWrites != NULL && !gramAlias && address >= 0x1000) {                     // -badwrites : nothing there, or
+        MEMTYPE t = memoryType[address];                                            // read only ; $1000 up.
         if (t == MEM_NONE || t == MEM_ROM || t == MEM_GROM) BadWrite(address,data);
     }
     switch (memoryType[address]) {
