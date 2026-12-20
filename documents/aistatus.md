@@ -6,7 +6,7 @@ Notes for picking the work up later.
 
 - The project is /aux/claude/intv4 (renamed from intv3), a local git repository (branch main), synced by committing. roms/ and tools/mrom/ are not in it (.gitignore).
 
-- documents/plan.md : the stages, done in order (user, 2026-12-20 : "follow stages in order"). The user edits it : re-read it before each stage. Completed stages are put in italics the moment each is completed (1-8 so far). 10 is the F7 cartridge menu, 14 the test suite, 15 the CPU test.
+- documents/plan.md : the stages, done in order (user, 2026-12-20 : "follow stages in order"). The user edits it : re-read it before each stage. Completed stages are put in italics the moment each is completed (1-9 so far). 10 is the F7 cartridge menu, 14 the test suite, 15 the CPU test.
 - documents/controls.md : the keyboard and gamepad controls.
 - documents/spec.md : the original Intellivision as documented (memory map, STIC, PSG, GROM, GRAM, Intellivoice; the ECS PSG, keyboard ports and UART in the map). Facts only, no design.
 - roms/ : Exec, GROM, Intellivoice BIOS, ECS EXEC-BASIC, the SDK-1600 demos and games.
@@ -29,7 +29,7 @@ Notes for picking the work up later.
 
 - MAME runs ~8% more instructions a frame than we do (Snafu idle loop 52 passes vs 48) with the same frame length and more stall : its CP1610 cycle counts must be lower than the documented ones ours use. Not followed; jzIntv is the timing reference.
 - Shift/SWAP S-flag (from bit 7) not yet confirmed.
-- Stage 9 (board) next, then 10 (F7 cartridge menu ; its "erase everything else on the SD card" needs the user's confirmation before anything is deleted : the card has other machines' files).
+- Stage 10 next (F7 cartridge menu ; its "erase everything else on the SD card" needs the user's confirmation before anything is deleted : the card has other machines' files).
 
 ## Tools (tools/)
 

@@ -22,7 +22,7 @@ A double system Intellivision emulator. Completed stages will be in italics.
 6. *Exec boot to the title screen, checked against MAME screenshots.*
 7. *PSG: AY-3-8914 tone, noise, envelope, and controller ports. Hand controllers map to the keyboard and gamepads (16-direction disc, keypad, side buttons).*
 8. *control.py: a script (as c65-emulator's scripts/control.py) that talks to the board over USB or the runtime over TCP. Its options mimic the emulator's command line (-exec, -grom, -cart, -map, ...), and it uploads and downloads files to and from the storage (SD card) as usual. control.py and the command line are kept in sync: a change to one is made to the other.*
-9. Board: performance on the ESP32-P4, HDMI output, USB pads, and loading ROMs from the SD card.
+9. *Board: performance on the ESP32-P4, HDMI output, USB pads, and loading ROMs from the SD card.*
 10. Add F7 cartridge loading with a menu, upload all the carts to the SDCard subdivided alphabetically to give a reasonable number in each, menu must have option to go up down directories. Erase everything else on the SDCardboard wis af
 11. Intellivoice: SP0256-012 with RESROM, the SPB640 FIFO at $0080–$0081, and LRQ.
 12. Second PSG and UART: the ECS's AY-3-8914 at $00F0–$00FF (its ports for the extra controllers / keyboard) and the UART at $00E0–$00E3.
