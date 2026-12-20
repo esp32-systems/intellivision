@@ -14,7 +14,7 @@ To be completed.
 
 When the enhanced system is enabled, the area $2000-$FFFF becomes RAM : it is writeable. As on hardware this would be a physical switch from ROM to RAM, its contents are undefined : the boot ROM copies the GROM characters into it (section 4). All of it becomes plain RAM, including the GROM ($3000-$37FF), the GRAM ($3800-$3FFF) and the STIC aliases ($4000, $8000, $C000).
 
-When the enhanced system is enabled, the scratchpad RAM ($0100-$01EF) becomes 16 bit. The switch code is in a cartridge which boots the enhanced system (section 4).
+When the enhanced system is enabled, the scratchpad RAM ($0100-$01EF) becomes 16 bit.
 
 When the enhanced system is enabled, the System RAM is extended, so that it runs from $0200 to $0EFF. These RAM extensions are part of the enhanced system.
 
@@ -22,9 +22,13 @@ When the enhanced system is enabled, the System RAM is extended, so that it runs
 
 The enhanced system boots with a cartridge that replaces the 4K Executive ROM ($1000-$1FFF). This is incompatible with the real hardware which cannot do this.
 
+The boot ROM is a ROM, so it is read only. The switch code is in it.
+
+The CPU's reset ($1000) and interrupt ($1004) addresses stay where they are : inserting the boot cartridge removes the Executive, so they are in the boot ROM.
+
 The boot ROM contains the default GROM characters, and copies them into the GROM area once the enhanced system is enabled.
 
-## 5. STIC
+## 5. STIC4
 
 Proposed design, to be agreed.
 
@@ -39,9 +43,9 @@ A new STIC, whose registers are 16 bits wide, is at $0F00-$0FFF. The old STIC ($
 | `$0F40–$0F5F` | MOB 0-31 attribute |
 | `$0F60–$0F7F` | MOB 0-31 collision (MOBs 0-13 only) |
 | `$0FC0` | Mode control register (new, write only ; replaces the active display and mode select strobes, $20 and $21) |
-| `$0FC3` | GROM address (new) |
-| `$0FC4` | GRAM address (new) |
-| `$0FC5` | Card table address (new) |
+| `$0FC1` | GROM address (new) |
+| `$0FC2` | GRAM address (new) |
+| `$0FC3` | Card table address (new) |
 | `$0FC8–$0FCB` | Color stack (was $28-$2B) |
 | `$0FCC` | Border color (was $2C) |
 | `$0FD0` | Horizontal delay (was $30) |
@@ -50,7 +54,7 @@ A new STIC, whose registers are 16 bits wide, is at $0F00-$0FFF. The old STIC ($
 
 The 32 MOBs need 128 registers, more than the old STIC's 64, so the other registers move up to $0FC0-$0FDF. Each kind of register stays in a block, as now, so MOB n's X is at $0F00+n, its Y at $0F20+n, and so on.
 
-The registers and the tables (GROM, GRAM, card table) can be read and written at any time, not only in the VBlank periods. There is still a VBlank. The unused registers in $0F00-$0FFF read 0, and writes to them are ignored.
+The registers and the tables (GROM, GRAM, card table) can be read and written at any time, not only in the VBlank periods. There is still a VBlank. The new STIC does not stall the CPU (no BUSRQ). The unused registers in $0F00-$0FFF read 0, and writes to them are ignored.
 
 ### MOB X ($0F00-$0F1F)
 
@@ -114,7 +118,7 @@ Sets the size of the card table (BACKTAB), by scaling it horizontally and vertic
 
 Only x1, x2 and x4 are supported horizontally, and x1 and x2 vertically. Any other setting (horizontal x8, vertical x4 or x8) makes the whole register 0 : 20 x 12, half height MOB lines, display off, Color Stack mode.
 
-The display is off until bit 5 is set. The program must set the address registers before it turns the display on.
+The display is off until bit 5 is set. When it is off, it shows what the old STIC shows with the display off. The program must set the address registers before it turns the display on.
 
 | Horizontal | Columns | Pixels across | MOB X range |
 |---|---|---|---|
@@ -139,14 +143,14 @@ The border extension hides one card column / row of the mode.
 
 At x4 horizontally the 80 columns fill the 640 pixel width of the screen, so there is no left or right border.
 
-### Address registers ($0FC3-$0FC5)
+### Address registers ($0FC1-$0FC3)
 
 Where the STIC finds its tables. Each holds a 16 bit address, the first word of the table, which can be anywhere (no alignment). Reads give the value written.
 
 | Address | Table | Size |
 |---|---|---|
-| `$0FC3` | GROM : cards with attribute bit 11 = 0 | 256 cards, 2048 words |
-| `$0FC4` | GRAM : cards with attribute bit 11 = 1 | 256 cards, 2048 words |
-| `$0FC5` | Card table (BACKTAB) | 240 to 1920 words, by the mode |
+| `$0FC1` | GROM : cards with attribute bit 11 = 0 | 256 cards, 2048 words |
+| `$0FC2` | GRAM : cards with attribute bit 11 = 1 | 256 cards, 2048 words |
+| `$0FC3` | Card table (BACKTAB) | 240 to 1920 words, by the mode |
 
 The GROM has 256 cards, as now. The GRAM has 256 cards (was 64) : card numbers 0-255 in the MOB attribute registers and in Color Stack mode. In Foreground / Background mode card table bits 9-10 are a colour, so only GRAM cards 0-63 can be used there, as now. Cards stay 8 bits wide in the 16 bit RAM.
