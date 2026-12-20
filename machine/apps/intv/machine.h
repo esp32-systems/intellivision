@@ -39,11 +39,13 @@ void MEMStoreGROM(int offset,uint8_t data);                                     
 //      Loading (loader.c) : the Exec and GROM, and the cartridge.
 //
 bool LDRLoad(int argc,char *argv[]);
+bool LDRHasCartridge(void);                                                         // The last LDRLoad had one.
 
 //
 //      The cartridge menu (menu.c) : F7 opens it. The emulation stops while it is open.
 //
 void MENUUpdate(void);                                                              // Keys, between slices.
 bool MENUIsOpen(void);
+void MENUOpen(void);
 bool MACLoadCartridge(const char *fileName);                                        // The current options, with this
                                                                                     // -cart (main.c) : loaded, and kept.

@@ -237,7 +237,10 @@ static void Choose(void) {
     if (e->isDirectory) { ReadDirectory(path);return; }
     open = false;
     VIDSetOverlay(NULL);
-    if (!MACLoadCartridge(path)) LOG("Can't load %s",path);
+    if (!MACLoadCartridge(path)) {                                                 // It didn't load : choose again.
+        LOG("Can't load %s",path);
+        MENUOpen();
+    }
 }
 
 // *******************************************************************************************
@@ -266,14 +269,7 @@ static bool Pressed(uint8_t key) {
 void MENUUpdate(void) {
     bool f7 = Pressed(KEY_F7);
     if (!open) {
-        if (!f7) return;
-        open = true;
-        if (directory[0] == '\0') {                                                 // The first time : /carts, if it is
-            int32_t h = FSOpenDirectory("/carts");                                  // there.
-            if (h >= 0) { FSCloseDirectory(h);ReadDirectory("/carts"); } else ReadDirectory("");
-        }
-        Redraw();
-        VIDSetOverlay(Overlay);
+        if (f7) MENUOpen();
         return;
     }
     bool changed = true;
@@ -289,6 +285,20 @@ void MENUUpdate(void) {
     else changed = false;
     if (selected < 0) selected = 0;
     if (changed && open) Redraw();
+}
+
+/**
+ * @brief      Open the menu (F7, or at the start with no cartridge).
+ */
+void MENUOpen(void) {
+    if (open) return;
+    open = true;
+    if (directory[0] == '\0') {                                                     // The first time : /carts, if it is
+        int32_t h = FSOpenDirectory("/carts");                                      // there.
+        if (h >= 0) { FSCloseDirectory(h);ReadDirectory("/carts"); } else ReadDirectory("");
+    }
+    Redraw();
+    VIDSetOverlay(Overlay);
 }
 
 /**

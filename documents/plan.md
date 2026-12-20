@@ -25,9 +25,10 @@ A double system Intellivision emulator. Completed stages will be in italics.
 9. *Board: performance on the ESP32-P4, HDMI output, USB pads, and loading ROMs from the SD card.*
 10. *Add F7 cartridge loading with a menu, upload all the carts to the SDCard subdivided alphabetically to give a reasonable number in each, menu must have option to go up down directories. Erase everything else on the SDCardboard wis af*
 11. Intellivoice: SP0256-012 with RESROM, the SPB640 FIFO at $0080–$0081, and LRQ.
-12. Second PSG and UART: the ECS's AY-3-8914 at $00F0–$00FF (its ports for the extra controllers / keyboard) and the UART at $00E0–$00E3.
-13. ECS keyboard: its key matrix on the second PSG's ports at $00FE–$00FF, from the PC or USB keyboard.
-14. Test suite: frame hashes and audio hashes for a fixed list of ROMs after N frames. Reference values are taken from MAME runs and checked by eye.
-15. CPU test: a testcpu app runs instruction tests (tools/cputest.asm) on the PC and the board, checked against MAME traces.
+12. Work through the cartridges, running each for about 30 seconds 
+13. Second PSG and UART: the ECS's AY-3-8914 at $00F0–$00FF (its ports for the extra controllers / keyboard) and the UART at $00E0–$00E3.
+14. ECS keyboard: its key matrix on the second PSG's ports at $00FE–$00FF, from the PC or USB keyboard.
+15. Test suite: frame hashes and audio hashes for a fixed list of ROMs after N frames. Reference values are taken from MAME runs and checked by eye.
+16. CPU test: a testcpu app runs instruction tests (tools/cputest.asm) on the PC and the board, checked against MAME traces.
 
 ## 

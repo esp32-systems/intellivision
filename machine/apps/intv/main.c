@@ -338,6 +338,8 @@ static bool StartMachine(int argc,char *argv[]) {
     }
     ResetMemory();
     loaded = LDRLoad(optionCount,optionList);                                       // Exec, GROM, the cartridge.
+    bool romsLoaded = loaded;
+    if (!LDRHasCartridge()) loaded = false;                                         // No cartridge : nothing to run.
     CPUReset();
     PSGReset();
     STICSetMemory(&memory[0x200],gromData,gramData);
@@ -346,7 +348,7 @@ static bool StartMachine(int argc,char *argv[]) {
     skipPatched = false;
     if (loaded && Flag(optionCount,optionList,"-skip")) SkipPatch();               // -skip : past the title screen.
     if (fast) LOG("-fast : the CP1610 runs flat out, not at its real speed.");
-    return loaded;
+    return romsLoaded;
 }
 
 //
@@ -470,6 +472,7 @@ int MAINPROGRAM(int argc,char *argv[]) {
         LOG("Waiting for control.py to LOAD an Exec and GROM.");
     }
     DSPInitialise();                                                                // Start drawing the video.
+    if (!loaded) MENUOpen();                                                        // No cartridge : choose one.
 
     const char *trace = Option(argc,argv,"-trace");                                 // -trace <file> : the instructions.
     if (trace != NULL) traceFile = fopen(trace,"w");

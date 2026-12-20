@@ -253,7 +253,10 @@ static bool LoadBin(const char *fileName,int32_t size,int layout) {
 /**
  * @brief      Load the cartridge.
  */
+static bool hasCartridge = false;
+
 static bool LoadCartridge(int argc,char *argv[]) {
+    hasCartridge = false;
     const char *cart = Option(argc,argv,"-cart",NULL);
     static const char *defaults[] = { "cart.rom","cart.bin","cart.int" };
     int32_t size = -1;
@@ -268,7 +271,16 @@ static bool LoadCartridge(int argc,char *argv[]) {
     if (dot != NULL && (strcmp(dot,".rom") == 0 || strcmp(dot,".ROM") == 0)) ok = LoadRom(size);
     else ok = LoadBin(cart,size,atoi(Option(argc,argv,"-map","0")));
     if (ok) LOG("Cartridge %s : %d bytes",cart,(int)size);
+    hasCartridge = ok;
     return ok;
+}
+
+/**
+ * @return     true if the last LDRLoad loaded a cartridge (without one the Exec runs off into
+ *             nothing : no picture, and noise).
+ */
+bool LDRHasCartridge(void) {
+    return hasCartridge;
 }
 
 /**
