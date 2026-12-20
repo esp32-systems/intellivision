@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 #
 #       makebuiltin.py : machine/apps/intv/builtin.c, the ROMs built into the emulator (used
-#       when the storage has no exec.bin / voice.bin), from roms/. Run it again if they change.
+#       when the storage has no exec.bin / grom.bin / voice.bin), from roms/. Run it again if they change.
 #
 import os,zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROMS = [ ("builtinExec","executive rom, the.int",8192,"The Executive ROM"),
+         ("builtinGrom","grom, the.int",2048,"The Graphics ROM (GROM)"),
          ("builtinVoice","voice.bin",2048,"The Intellivoice ROM (SP0256-012)") ]
 
 out = ["// *******************************************************************************************",

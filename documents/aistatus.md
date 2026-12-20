@@ -60,4 +60,4 @@ Notes for picking the work up later.
 
 - What "double system" means (see the questions in plan.md).
 - Unconfirmed in spec.md: the Width column; Intellivoice LRQ polarity; SP0256 clock (wiki 1.6 MHz, MAME 3.12 MHz); what the Intellivoice uses $0700–$0CFF for.
-- Built in ROMs (20 Dec) : machine/apps/intv/builtin.c (in git, made by tools/makebuiltin.py from roms/ : the Exec, CRC cbce86f7, and voice.bin, CRC 0de7579d) ; the loader uses them when the storage has no exec.bin / voice.bin (an -exec / -voice file that cannot be read is still an error). Checked : B-17 with files and with the built in ROMs give identical traces and speech. Board firmware compiles ; not flashed.
+- Built in ROMs (20 Dec) : machine/apps/intv/builtin.c (in git, made by tools/makebuiltin.py from roms/ : the Exec, CRC cbce86f7, the GROM, CRC 683a4158, and voice.bin, CRC 0de7579d) ; the loader uses them when the storage has no exec.bin / grom.bin / voice.bin (an -exec / -voice file that cannot be read is still an error). Checked : B-17 with files and with the built in ROMs give identical traces and speech. Board firmware compiles ; not flashed.

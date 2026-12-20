@@ -116,11 +116,11 @@ static const char *Option(int argc,char *argv[],const char *option,const char *d
 // *******************************************************************************************
 
 //
-//      The ROMs built in (builtin.c, made by tools/makebuiltin.py) : the Exec and the
-//      Intellivoice's, used when the storage has no exec.bin / voice.bin.
+//      The ROMs built in (builtin.c, made by tools/makebuiltin.py) : the Exec, the GROM and
+//      the Intellivoice's, used when the storage has no exec.bin / grom.bin / voice.bin.
 //
-extern const uint8_t builtinExec[],builtinVoice[];
-extern const uint32_t builtinExecSize,builtinVoiceSize;
+extern const uint8_t builtinExec[],builtinGrom[],builtinVoice[];
+extern const uint32_t builtinExecSize,builtinGromSize,builtinVoiceSize;
 
 /**
  * @brief      A built in ROM into fileData, as if it had been read.
@@ -170,8 +170,10 @@ static bool LoadSystem(int argc,char *argv[]) {
     if (exec == NULL) exec = "exec.bin";
     if (size != 0x2000) { LOG("The Exec (%s) must be 8192 bytes : -exec <file>",exec);return false; }
     StoreROM(0,0x1000,0x1000);
-    const char *grom = Option(argc,argv,"-grom","grom.bin");
-    size = ReadFile(grom);
+    const char *grom = Option(argc,argv,"-grom",NULL);
+    size = ReadFile(grom != NULL ? grom : "grom.bin");
+    if (size < 0 && grom == NULL) size = BuiltIn(builtinGrom,builtinGromSize,"GROM"); // Not on the storage.
+    if (grom == NULL) grom = "grom.bin";
     if (size != 0x800) { LOG("The GROM (%s) must be 2048 bytes : -grom <file>",grom);return false; }
     for (int i = 0;i < 0x800;i++) MEMStoreGROM(i,fileData[i]);
     LoadVoice(argc,argv);
