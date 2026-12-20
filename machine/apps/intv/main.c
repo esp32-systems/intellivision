@@ -43,7 +43,11 @@ static uint8_t gromData[2048];
 static uint8_t gramData[512];
 static FILE *traceFile = NULL;                                                      // -trace : every instruction.
 static FILE *soundFile = NULL;
-static FILE *speechFile = NULL;                                                     // -speech : the Intellivoice, 10 kHz.
+static FILE *speechFile = NULL;
+static const char *badWritesName = NULL;                                            // -badwrites <file> : writes to
+static uint32_t *badWrites = NULL;                                                  // nothing, or to ROM : how many
+static uint16_t *badWritePC = NULL,*badWriteData = NULL;                            // at each address, the first PC
+static bool autoPlay = false;                                                       // and data. -autoplay : presses.                                                     // -speech : the Intellivoice, 10 kHz.
 static uint32_t speechSamples = 0;                                                      // -sound : the PSG, in emulated time.
 static uint32_t soundSamples = 0;
 #define SOUND_FILE_RATE (44100)
@@ -90,6 +94,35 @@ static void ResetMemory(void) {
 //
 // *******************************************************************************************
 
+/**
+ * @brief      -badwrites : a write to nothing, or to ROM.
+ */
+static void BadWrite(uint16_t address,uint16_t data) {
+    if (badWrites[address]++ == 0) {
+        badWritePC[address] = cpu1610.r[7];
+        badWriteData[address] = data;
+    }
+}
+
+/**
+ * @brief      -badwrites : the file, each address written : address, what is there, how
+ *             many, the first PC (the instruction after the write) and data, all hex.
+ */
+static void WriteBadWrites(void) {
+    if (badWrites == NULL) return;
+    FILE *f = fopen(badWritesName,"w");
+    if (f == NULL) return;
+    for (uint32_t a = 0;a < 0x10000;a++) {
+        if (badWrites[a] == 0) continue;
+        const char *what = (memoryType[a] == MEM_NONE) ? "none" : (memoryType[a] == MEM_GROM) ? "grom" :
+                           (a >= 0x1000 && a < 0x2000) ? "exec" : "rom";
+        fprintf(f,"%04X %s %X %04X %04X\n",a,what,badWrites[a],badWritePC[a],badWriteData[a]);
+    }
+    fclose(f);
+    free(badWrites);free(badWritePC);free(badWriteData);
+    badWrites = NULL;
+}
+
 //
 //      What each control puts on the port (pressed bits are 0 ; more than one, ANDed).
 //
@@ -105,14 +138,44 @@ static const uint8_t discCode[16] = {                                           
 #define BUTTON_LOWER_RIGHT  (0x3F)
 
 /**
+ * @brief      -autoplay : the controls pressed, to get into games (tests). For the first
+ *             20s, keypad 1 then Enter every 2 seconds (most games start so) ; then, in
+ *             blocks of 8 frames, a fixed pseudo random choice : nothing, the disc, the disc
+ *             and a button, a button, or a key (1, Enter or another).
+ */
+static uint8_t AutoPlay(int player) {
+    static const uint8_t buttons[3] = { BUTTON_TOP,BUTTON_LOWER_LEFT,BUTTON_LOWER_RIGHT };
+    uint32_t f = (uint32_t)STICFrameCount();
+    if (f < 1200) {
+        uint32_t p = f % 120;
+        if (p < 8) return keypadCode[1];
+        if (p >= 60 && p < 68) return keypadCode[11];
+        return 0xFF;
+    }
+    uint32_t h = (f / 8 + (uint32_t)player * 7919u) * 2654435761u;
+    h ^= h >> 15;
+    uint32_t pick = h % 100;
+    uint8_t disc = discCode[(h >> 8) & 15],button = buttons[(h >> 12) % 3];
+    if (pick < 30) return 0xFF;
+    if (pick < 60) return disc;
+    if (pick < 75) return disc & button;
+    if (pick < 85) return button;
+    if (pick < 90) return keypadCode[1];
+    if (pick < 95) return keypadCode[11];
+    return keypadCode[(h >> 16) % 10];
+}
+
+/**
  * @brief      What a hand controller puts on its port.
  *
  * @param[in]  player  0 the left controller (the keyboard too), 1 the right.
  *
  * @return     The port's value.
  */
+static uint8_t AutoPlay(int player);
+
 static uint8_t ReadController(int player) {
-    uint8_t v = 0xFF;
+    uint8_t v = autoPlay ? AutoPlay(player) : 0xFF;
     HIDGAMEPAD *pad = HIDReadGamepad(player);
     if (pad != NULL) {
         if (pad->dx != 0 || pad->dy != 0) {                                         // The disc : 8 directions, and
@@ -176,9 +239,13 @@ uint16_t CPURead(uint16_t address) {
  */
 void CPUWrite(uint16_t address,uint16_t data) {
     uint64_t now = cpu1610.cycles;
-    if ((address & 0x7800) == 0x7800 && address >= 0x7800 &&                        // GRAM's write aliases
-        (address >> 12) != 0x3 && STICGraphicsAvailable(now))                       // ($7800, $B800, $F800).
-        gramData[address & 0x1FF] = data & 0xFF;
+    bool gramAlias = (address & 0x7800) == 0x7800 && address >= 0x7800 && (address >> 12) != 0x3;
+    if (gramAlias && STICGraphicsAvailable(now))                                    // GRAM's write aliases
+        gramData[address & 0x1FF] = data & 0xFF;                                    // ($7800, $B800, $F800).
+    if (badWrites != NULL && !gramAlias) {                                          // -badwrites : nothing there, or
+        MEMTYPE t = memoryType[address];                                            // read only.
+        if (t == MEM_NONE || t == MEM_ROM || t == MEM_GROM) BadWrite(address,data);
+    }
     switch (memoryType[address]) {
         case MEM_RAM16:
             memory[address] = data;
@@ -261,6 +328,7 @@ static void SpeechTap(int16_t sample) {
  * @brief      Close the -trace and -sound files (the WAV's header finished).
  */
 static void CloseFiles(void) {
+    WriteBadWrites();
     if (speechFile != NULL) { WavHeader(speechFile,SPK_SAMPLE_RATE,speechSamples);fclose(speechFile);speechFile = NULL; }
     if (traceFile != NULL) { fclose(traceFile);traceFile = NULL; }
     if (soundFile != NULL) { SoundHeader();fclose(soundFile);soundFile = NULL; }
@@ -514,6 +582,14 @@ int MAINPROGRAM(int argc,char *argv[]) {
         PSGSetSampleRate(SOUND_FILE_RATE);
         SoundHeader();
     }
+    badWritesName = Option(argc,argv,"-badwrites");                                 // -badwrites <file> : writes to
+    if (badWritesName != NULL) {                                                    // nothing or ROM, listed (tests).
+        badWrites = calloc(0x10000,sizeof(uint32_t));
+        badWritePC = calloc(0x10000,sizeof(uint16_t));
+        badWriteData = calloc(0x10000,sizeof(uint16_t));
+        if (badWrites == NULL || badWritePC == NULL || badWriteData == NULL) badWrites = NULL;
+    }
+    autoPlay = Flag(argc,argv,"-autoplay");                                         // -autoplay : press things (tests).
     const char *speech = Option(argc,argv,"-speech");                               // -speech <file> : the Intellivoice
     if (speech != NULL && (speechFile = fopen(speech,"wb")) != NULL) {              // alone, at 10 kHz.
         WavHeader(speechFile,SPK_SAMPLE_RATE,0);

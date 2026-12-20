@@ -16,6 +16,8 @@
   -trace <file>    write every instruction, with the registers, to a file
   -sound <file>    write the sound to a WAV file, in emulated time (with -headless)
   -speech <file>   write the Intellivoice alone to a WAV file, at its 10 kHz
+  -badwrites <file> list the writes to nothing or to ROM (address, what, count, PC, data)
+  -autoplay        press the controls in a fixed pattern, to get into games (tests)
 
   scripts/control.py takes -exec, -grom, -voice, -cart, -map, -fast and -skip too : it uploads the
   files and starts them, on the board or here (with -control). Keep the two in step.
