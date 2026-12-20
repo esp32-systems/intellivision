@@ -35,6 +35,20 @@ The first gamepad is the left controller, in place of the keyboard's disc and bu
 
 The right controller's keypad has no keyboard keys: only Enter, from its gamepad's Y button.
 
+## Cartridge menu (F7)
+
+F7 opens the menu, on the PC and the board, and the game stops while it is open. It starts in `/carts` on the storage (the SD card), where the cartridges are in alphabetical folders.
+
+| Key | Does |
+|---|---|
+| Up / Down | Move (held, they repeat) |
+| Page Up / Page Down, Home / End | Move a page, or to the ends |
+| Enter or Right | Open a folder, or load the cartridge and start it |
+| Backspace or Left, or `..` | Up a folder |
+| Esc or F7 | Close the menu |
+
+The cartridge chosen is kept (intv.load), so the board starts it again after a reboot.
+
 ## Notes
 
 - Several controls held together are combined as the hardware combines them (the codes are ANDed). As on a real controller, a keypad key together with the disc or a side button can read as something else.

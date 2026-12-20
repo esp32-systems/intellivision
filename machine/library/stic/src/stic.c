@@ -390,15 +390,29 @@ const uint8_t *STICGetCanvas(void) {
 /**
  * @brief      A line of the 640 x 480 display : the canvas, 3 x 2, in the middle.
  */
+static volatile VIDOVERLAY overlay = NULL;
+
 void VIDRenderLine(int y,uint8_t *pixels) {
     int left = (VID_WIDTH - CW * 3) / 2,top = (VID_HEIGHT - CH * 2) / 2;
     memset(pixels,VID_BLACK,VID_WIDTH);
     int cy = (y - top) / 2;
-    if (y < top || cy >= CH) return;
-    for (int x = 0;x < CW;x++) {
-        uint8_t c = shown[cy][x];
-        pixels[left + x * 3] = pixels[left + x * 3 + 1] = pixels[left + x * 3 + 2] = c;
+    if (y >= top && cy < CH) {
+        for (int x = 0;x < CW;x++) {
+            uint8_t c = shown[cy][x];
+            pixels[left + x * 3] = pixels[left + x * 3 + 1] = pixels[left + x * 3 + 2] = c;
+        }
     }
+    VIDOVERLAY draw = overlay;
+    if (draw != NULL) draw(y,pixels);                                               // A menu, over it.
+}
+
+/**
+ * @brief      Draw something over the picture (the cartridge menu), a line at a time.
+ *
+ * @param[in]  newOverlay  Draws over a line ; NULL for nothing.
+ */
+void VIDSetOverlay(VIDOVERLAY newOverlay) {
+    overlay = newOverlay;
 }
 
 /**

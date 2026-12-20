@@ -66,6 +66,8 @@ APIX uint64_t STICFrameCount(void);                                             
 //      Drawing, by the display : each line, as colours 0-15, or VID_BLACK.
 //
 APIX void VIDRenderLine(int y,uint8_t *pixels);                                     // Line 0-479, VID_WIDTH pixels.
+typedef void (*VIDOVERLAY)(int y,uint8_t *pixels);                                  // Draws over a line (a menu) : set
+APIX void VIDSetOverlay(VIDOVERLAY overlay);                                        // NULL for none.
 APIX uint16_t VIDGetPalette(int index);                                             // Colour 0-15 as $0RGB, VID_BLACK is 0.
 APIX uint32_t VIDPaletteVersion(void);                                              // Changes when the palette does.
 APIX const uint8_t *STICGetCanvas(void);                                            // The last frame, STIC_CANVAS_WIDTH x

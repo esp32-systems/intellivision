@@ -38,7 +38,8 @@ RUNTIME_PORT = "tcp:localhost:6565"
 CHUNK = 4096                                                                    # Bytes a command carries
 
 #
-#       The emulator's options that set up the machine (apps/intv/help.txt) : the option,
+#       The emulator's options that set up the machine (apps/intv/help.txt, and main.c's
+#       valueOptions and flagOptions, which it keeps for a reboot) : the option,
 #       whether its value is a file to upload, and its help. The others in help.txt
 #       (-frames, -trace, -sound) and the runtime's own write files on the PC running it,
 #       so they have no meaning here.

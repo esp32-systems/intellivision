@@ -355,14 +355,35 @@ static bool StartMachine(int argc,char *argv[]) {
 //
 #define LOAD_FILE "intv.load"
 
+//
+//      The machine options : the ones kept, and that the menu carries on to the next
+//      cartridge. The same as control.py's MACHINE_OPTIONS (and help.txt).
+//
+static const char *valueOptions[] = { "-exec","-grom","-cart","-map",NULL };
+static const char *flagOptions[] = { "-fast","-skip",NULL };
+
 /**
- * @brief      Keep the options (not argv[0]) in LOAD_FILE.
+ * @return     1 if an option is a flag, 2 if it takes a value, 0 if it is not a machine option.
+ */
+static int MachineOption(const char *option) {
+    for (int i = 0;flagOptions[i] != NULL;i++) if (strcmp(option,flagOptions[i]) == 0) return 1;
+    for (int i = 0;valueOptions[i] != NULL;i++) if (strcmp(option,valueOptions[i]) == 0) return 2;
+    return 0;
+}
+
+/**
+ * @brief      Keep the machine options in LOAD_FILE.
  */
 static void SaveOptions(int argc,char *argv[]) {
     if (FSCreate(LOAD_FILE) < 0) return;
     int32_t h = FSOpen(LOAD_FILE);
     if (h < 0) return;
-    for (int i = 1;i < argc;i++) FSWrite(h,argv[i],strlen(argv[i]) + 1);
+    for (int i = 1;i < argc;i++) {
+        int n = MachineOption(argv[i]);
+        if (n == 0 || i + n - 1 >= argc) continue;
+        for (int j = 0;j < n;j++) FSWrite(h,argv[i+j],strlen(argv[i+j]) + 1);
+        i += n - 1;
+    }
     FSClose(h);
 }
 
@@ -393,6 +414,37 @@ bool CTLLoad(int argc,char *argv[]) {
     if (!StartMachine(argc,argv)) return false;
     SaveOptions(argc,argv);
     return true;
+}
+
+/**
+ * @brief      The cartridge menu's choice : the options now, with this -cart (and no -map) ;
+ *             kept, as control.py's LOAD is.
+ *
+ * @param[in]  fileName  The cartridge, on the storage
+ *
+ * @return     false if it could not be loaded.
+ */
+bool MACLoadCartridge(const char *fileName) {
+    static char text[MAX_OPTIONS][FS_MAXFILENAMESIZE+1];
+    static char *argv[MAX_OPTIONS+1];
+    int argc = 0;
+    argv[argc++] = "intv";
+    for (int i = 1;i < optionCount && argc < MAX_OPTIONS - 4;i++) {                 // The machine options now, but
+        int n = MachineOption(optionList[i]);                                       // not -cart and -map.
+        if (n == 0 || i + n - 1 >= optionCount) continue;
+        bool drop = strcmp(optionList[i],"-cart") == 0 || strcmp(optionList[i],"-map") == 0;
+        for (int j = 0;j < n;j++,i++) {
+            if (drop) continue;
+            snprintf(text[argc],sizeof(text[argc]),"%s",optionList[i]);            // (StartMachine copies them.)
+            argv[argc] = text[argc];argc++;
+        }
+        i--;
+    }
+    argv[argc++] = "-cart";
+    snprintf(text[argc],sizeof(text[argc]),"%s",fileName);
+    argv[argc] = text[argc];argc++;
+    argv[argc] = NULL;
+    return CTLLoad(argc,argv);
 }
 
 /**
@@ -435,7 +487,8 @@ int MAINPROGRAM(int argc,char *argv[]) {
     uint64_t reportCycles = cpu1610.cycles;
     while (COMAppRunning()) {
         CTLUpdate();                                                                // control.py's commands.
-        if (!loaded || CTLIsPaused()) {                                             // Nothing to run, or paused.
+        MENUUpdate();                                                               // F7 : the cartridge menu.
+        if (!loaded || CTLIsPaused() || MENUIsOpen()) {                             // Nothing to run, or paused.
             lastClock = COMClock();budget = 0;
         } else if (fast) {                                                                 // Flat out : run for about 10ms.
             uint32_t start = COMClock();

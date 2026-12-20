@@ -15,3 +15,5 @@
 
   scripts/control.py takes -exec, -grom, -cart, -map, -fast and -skip too : it uploads the
   files and starts them, on the board or here (with -control). Keep the two in step.
+
+  F7 opens the cartridge menu : the storage's /carts (tools/sdcard.py makes it).
