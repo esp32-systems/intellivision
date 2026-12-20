@@ -1,0 +1,58 @@
+# AI Status
+
+Notes for picking the work up later.
+
+## Where things are (2026-12-20)
+
+- documents/plan.md : the stages, done in order (user, 2026-12-20 : "follow stages in order"). The user edits it : re-read it before each stage. Completed stages are put in italics the moment each is completed (1-8 so far). 10 is the F7 cartridge menu, 14 the test suite, 15 the CPU test.
+- documents/controls.md : the keyboard and gamepad controls.
+- documents/spec.md : the original Intellivision as documented (memory map, STIC, PSG, GROM, GRAM, Intellivoice; the ECS PSG, keyboard ports and UART in the map). Facts only, no design.
+- roms/ : Exec, GROM, Intellivoice BIOS, ECS EXEC-BASIC, the SDK-1600 demos and games.
+- Code (framework from eloise): machine/library/cpu1610 (CP1610 core, disassembler), stic (STIC, 640x480), ay8914 (PSG); machine/apps/intv (memory map, loader, main loop, -fast, -frames n, -trace file). Build: cd machine/apps/intv && make emulator -> build/intv.
+
+## Progress
+
+- Stages 1-4 written; stage 2 loads .int/.bin(+.cfg) and .rom.
+- The Exec boots Brickout to its title screen; the picture matches a MAME snapshot at 300 frames.
+- CPU traces match MAME for 200 frames on Brickout, Snafu, Space Battle, Q-bert, Safecracker (the only differences are where interrupts land).
+- TRON - Deadly Discs now matches MAME too (0 differences). STIC timing set to jzIntv's figures: VBlank 1 ends at 2000, VBlank 2 at 3790, stall 12 x 110 + 42 a frame (+54 if vertical delay is 0) = 13572 / 13518 CPU cycles left; traces and the Brickout picture still match.
+- PSG per chip (PSG_COUNT 2 : chip 0 the console's at $01F0, chip 1 the ECS's, PSGEnable to fit it ; enabled chips mixed). Stage 11 only has to map $00F0 to chip 1 and enable it.
+- Stage 7 checked : Song Player ROMs' sound (-sound) matches MAME's -wavwrite (same notes and timing, spectra 0.93-0.999 alike ; ours is about twice as loud). Controllers checked with the SDK-1600 Hand Controller Scanning Demo : keypad, 16 directions (SHIFT/CTRL/ALT turns the disc one step clockwise), side buttons.
+- Stage 8 done : machine/scripts/control.py, library/control (from c65-emulator), the runtime's -control (TCP 6565). control.py takes the emulator's machine options (-exec -grom -cart -map -fast : MACHINE_OPTIONS, kept in step with apps/intv/help.txt), uploads the files (and a cart's .cfg) and LOADs them ; ls get put rm mv mkdir status shot regs peek poke reset pause resume. The board's serial link is now the USB-C port (it was UART0 on UEXT). Tested on the runtime and on the board. A successful LOAD is kept in intv.load on the storage ; the board (no command line) starts with it, so Ctrl+Alt+AltGr (reboot) restarts the game.
+- Board : builds and runs (Astrosmash, near full speed, via control.py). The large static buffers (STIC masks and frame buffers, loader buffer) are PSRAM_DATA (common_module.h ; CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY) : internal RAM could not hold them, so the board build did not link before. memory[] and memoryType[] stay in internal RAM.
+- -skip (command line and control.py) : skips the Exec's title screen by patching JSRE R5,$14C3 at $1E87 (the title's wait for a key) to EIS NOP NOP in memory, only if those words are there, and putting it back once the PC reaches $1E8A. Checked on 6 Mattel games (PC) and Brickout (board).
+- Fixed from the traces: GROM reads return $FF in the upper byte; STIC unused register bits 0-13 read 1, bits 14-15 read 0; a MOB's own collision bit cannot be set; MOB card numbers masked to 64 in GRAM / FGBG mode, even card for 16-row MOBs; border extension and the delay-uncovered area drawn.
+
+## Next
+
+- MAME runs ~8% more instructions a frame than we do (Snafu idle loop 52 passes vs 48) with the same frame length and more stall : its CP1610 cycle counts must be lower than the documented ones ours use. Not followed; jzIntv is the timing reference.
+- Shift/SWAP S-flag (from bit 7) not yet confirmed.
+- Stage 9 (board) next, then 10 (F7 cartridge menu ; its "erase everything else on the SD card" needs the user's confirmation before anything is deleted : the card has other machines' files).
+
+## Tools (tools/)
+
+- build/intv -sound <file> : the PSG to a 44.1kHz mono WAV in emulated time (use with -headless -fast). The runtime's -wav is paced by the host clock, so it is not used for checks.
+- machine/scripts/control.py : -r for the runtime (build/intv -control [-storage dir]) ; the board on /dev/ttyACM0. Stop any running build/intv before make emulator : the copy to build/intv fails while it runs (Text file busy) and the old binary stays.
+- ctl.sh <cart> <shot> <ms> t:+key t:-key ... : runs in a private Xvfb with keys pressed/released (keys.py, XTest), screenshot at the end.
+- run.sh <cart> <frames> <trace> [shot] : runs build/intv headless and flat out with a trace.
+- batch.sh <cart>... : MAME and our traces for 200 frames, compared with cmptrace.py (work files in tools/work).
+- trace.lua : MAME autoboot script that writes a trace (R0-R6). snap.lua : MAME snapshot at 300 frames.
+- mrom/ : the Exec and GROM under the names MAME wants (exec.bin, ro-3-9503-003.u21).
+- MAME: mame intv -rompath tools/mrom -cart <file>. jzintv, as1600 and dasm1600 are installed.
+
+## Decisions made
+
+- Never flash or run on the board unless the user says to; ask if a board check seems important (2026-12-20).
+
+- control.py (stage 8) and the emulator's command line are kept in sync: any option added or changed in one is added or changed in the other.
+
+- The testcpu app was taken out of stage 3 and is now stage 14 (2026-12-20). tools/cputest.asm is its start: as1600 rejects its macros with comma arguments, so generate plain assembly instead. MAME takes a test ROM in place of exec.bin (16-bit words, big-endian, not masked), so it runs from reset.
+
+- Do only what is asked: no extra sections, design or follow-on work.
+- The emulator follows the structure of /aux/claude/eloise and /aux/claude/c65-emulator (MIT, reusable). MAME and jzIntv are for reference and testing only; their code is not copied.
+- spec.md sources: Intellivision Wiki pages; bit layouts from MAME mame0226 source where the wiki has none (named in each section).
+
+## Open
+
+- What "double system" means (see the questions in plan.md).
+- Unconfirmed in spec.md: the Width column; Intellivoice LRQ polarity; SP0256 clock (wiki 1.6 MHz, MAME 3.12 MHz); what the Intellivoice uses $0700–$0CFF for.

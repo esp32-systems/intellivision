@@ -1,0 +1,17 @@
+  -exec <file>     the Exec ROM (8192 bytes) ; exec.bin if not given
+  -grom <file>     the GROM (2048 bytes) ; grom.bin if not given
+  -cart <file>     the cartridge : .rom (Intellicart), or .bin / .int (with a .cfg
+                   beside it, if there is one) ; cart.rom, cart.bin or cart.int if
+                   not given
+  -map <n>         where a .bin / .int with no .cfg goes : 0 $5000,$D000,$F000 (the
+                   default) ; 1 $5000,$D000-$FFFF ; 2 $5000,$9000-$BFFF,$D000 ;
+                   3 $5000,$9000-$AFFF,$D000,$F000 ; 4 $5000-$7FFF,$9000-$BFFF ;
+                   5 $6000 ; 6 $4800
+  -fast            run the CP1610 flat out, not at 894.9kHz
+  -skip            skip the title screen (the Exec is patched, in memory, until it is past)
+  -frames <n>      stop after n frames
+  -trace <file>    write every instruction, with the registers, to a file
+  -sound <file>    write the sound to a WAV file, in emulated time (with -headless)
+
+  scripts/control.py takes -exec, -grom, -cart, -map, -fast and -skip too : it uploads the
+  files and starts them, on the board or here (with -control). Keep the two in step.

@@ -1,0 +1,42 @@
+# Controls
+
+The Intellivision has two hand controllers, left and right. Each one has:
+
+- a 12-key keypad (1–9, Clear, 0, Enter)
+- a 16-direction disc
+- three side buttons: top (both top buttons are the same), lower left and lower right
+
+## Left controller: keyboard
+
+| Intellivision | Key |
+|---|---|
+| Keypad 0–9 | `0`–`9` |
+| Keypad Clear | `-` or Backspace |
+| Keypad Enter | `=` or Return |
+| Disc up / down / left / right | `W` / `S` / `A` / `D` |
+| Disc diagonals | two of `W` `A` `S` `D` together (e.g. `W`+`D` is up-right) |
+| Disc in-between directions | Shift, Ctrl or Alt held with a direction: the direction one step (22.5°) clockwise of it (e.g. Shift+`W` is north-north-east) |
+| Top button | `I` |
+| Lower left button | `M` |
+| Lower right button | `K` |
+| Enter (also) | `J` |
+
+## Gamepads
+
+The first gamepad is the left controller, in place of the keyboard's disc and buttons (the keyboard's keypad still works). The second gamepad is the right controller.
+
+| Intellivision | Gamepad (SNES layout) |
+|---|---|
+| Disc | D-pad: 8 directions; Shift, Ctrl or Alt on the keyboard turns it one step clockwise, as above |
+| Top button | X (top) |
+| Lower left button | B (bottom) |
+| Lower right button | A (right) |
+| Keypad Enter | Y (left) |
+
+The right controller's keypad has no keyboard keys: only Enter, from its gamepad's Y button.
+
+## Notes
+
+- Several controls held together are combined as the hardware combines them (the codes are ANDed). As on a real controller, a keypad key together with the disc or a side button can read as something else.
+- Esc closes the emulator on the PC (Ctrl+Esc does not).
+- On the board, Ctrl+Alt+AltGr (left Ctrl, left Alt and right Alt together) reboots it. It starts again with the last game control.py loaded (kept in intv.load on the SD card).
