@@ -230,6 +230,10 @@ uint16_t CPURead(uint16_t address) {
             return STICGraphicsAvailable(now) ? (0xFF00 | gromData[address & 0x7FF]) : 0xFFFF;   // The upper byte floats high.
         case MEM_GRAM:
             return STICGraphicsAvailable(now) ? gramData[address & 0x1FF] : 0xFFFF;
+        case MEM_PSG2:
+            return ECSReadPSG(address);                                             // The ECS's PSG, keyboard.
+        case MEM_UART:
+            return ECSReadUART(address);
     }
     return 0xFFFF;
 }
@@ -242,6 +246,7 @@ void CPUWrite(uint16_t address,uint16_t data) {
     bool gramAlias = (address & 0x7800) == 0x7800 && address >= 0x7800 && (address >> 12) != 0x3;
     if (gramAlias && STICGraphicsAvailable(now))                                    // GRAM's write aliases
         gramData[address & 0x1FF] = data & 0xFF;                                    // ($7800, $B800, $F800).
+    if (ECSPageWrite(address,data)) return;                                         // Selects a ROM page.
     if (badWrites != NULL && !gramAlias) {                                          // -badwrites : nothing there, or
         MEMTYPE t = memoryType[address];                                            // read only.
         if (t == MEM_NONE || t == MEM_ROM || t == MEM_GROM) BadWrite(address,data);
@@ -265,6 +270,12 @@ void CPUWrite(uint16_t address,uint16_t data) {
             break;
         case MEM_GRAM:
             if (STICGraphicsAvailable(now)) gramData[address & 0x1FF] = data & 0xFF;
+            break;
+        case MEM_PSG2:
+            ECSWritePSG(address,data);
+            break;
+        case MEM_UART:
+            ECSWriteUART(address,data);
             break;
     }
 }
@@ -435,11 +446,14 @@ static bool StartMachine(int argc,char *argv[]) {
         optionList[optionCount] = NULL;
     }
     ResetMemory();
+    ECSClear(memory,memoryType);
     loaded = LDRLoad(optionCount,optionList);                                       // Exec, GROM, the cartridge.
+    ECSFit(!Flag(optionCount,optionList,"-noecs"));                                 // The ECS's hardware : -noecs, none.
     bool romsLoaded = loaded;
     if (!LDRHasCartridge()) loaded = false;                                         // No cartridge : nothing to run.
     CPUReset();
     PSGReset();
+    ECSReset();
     SPKSetup(LDRVoiceROM(),CPU_CLOCK_HZ);                                           // The Intellivoice, if its ROM
     SPKReset(cpu1610.cycles);                                                       // is there.
     if (SPKIsFitted()) MEMSetType(0x0080,0x0081,MEM_VOICE);
@@ -463,7 +477,7 @@ static bool StartMachine(int argc,char *argv[]) {
 //      cartridge. The same as control.py's MACHINE_OPTIONS (and help.txt).
 //
 static const char *valueOptions[] = { "-exec","-grom","-voice","-cart","-map",NULL };
-static const char *flagOptions[] = { "-fast","-skip",NULL };
+static const char *flagOptions[] = { "-fast","-skip","-noecs",NULL };
 
 /**
  * @return     1 if an option is a flag, 2 if it takes a value, 0 if it is not a machine option.
@@ -590,6 +604,7 @@ int MAINPROGRAM(int argc,char *argv[]) {
         if (badWrites == NULL || badWritePC == NULL || badWriteData == NULL) badWrites = NULL;
     }
     autoPlay = Flag(argc,argv,"-autoplay");                                         // -autoplay : press things (tests).
+    if (!ECSHoldKey(Option(argc,argv,"-ecskey"))) LOG("-ecskey : no such key");      // -ecskey : an ECS key held (tests).
     const char *speech = Option(argc,argv,"-speech");                               // -speech <file> : the Intellivoice
     if (speech != NULL && (speechFile = fopen(speech,"wb")) != NULL) {              // alone, at 10 kHz.
         WavHeader(speechFile,SPK_SAMPLE_RATE,0);

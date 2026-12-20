@@ -25,9 +25,9 @@ A double system Intellivision emulator. Completed stages will be in italics.
 9. *Board: performance on the ESP32-P4, HDMI output, USB pads, and loading ROMs from the SD card.*
 10. *Add F7 cartridge loading with a menu, upload all the carts to the SDCard subdivided alphabetically to give a reasonable number in each, menu must have option to go up down directories. Erase everything else on the SDCard*
 11. *Intellivoice: SP0256-012 with RESROM, the SPB640 FIFO at $0080–$0081, and LRQ.*
-12. *Work through the cartridges, running each for about 30 seconds emulated but in fast mode, only on the PC, skipping the title screen, try to get into the game. I want to know if any cartridge is writing to unmapped memory (eg.$0040-$007F) or memory mapped as read only - Executive, GROM, Cartridge area. Produce a list badwrites.md in documents. As each cartridge is tested print its name out on the main claude cli window so I can monitor progress. This is not a test to check whether they work correctly, that is 15.*
-13. Second PSG and UART: the ECS's AY-3-8914 at $00F0–$00FF (its ports for the extra controllers / keyboard) and the UART at $00E0–$00E3.
-14. ECS keyboard: its key matrix on the second PSG's ports at $00FE–$00FF, from the PC or USB keyboard.
+12. *Work through the cartridges, running each for about 30 seconds emulated but in fast mode, only on the PC, skipping the title screen, try to get into the game. Only check addresses $1000-$FFFF - check if ROM is being written tom, Executive, GROM, Cartridge area. Produce a list badwrites.md in documents. As each cartridge is tested print its name out on the main claude cli window so I can monitor progress. This is not a test to check whether they work correctly, that is 15.*
+13. *Second PSG and UART: the ECS's AY-3-8914 at $00F0–$00FF (its ports for the extra controllers / keyboard) and the UART at $00E0–$00E3.*
+14. *ECS keyboard: its key matrix on the second PSG's ports at $00FE–$00FF, from the PC or USB keyboard.*
 15. Test suite: frame hashes and audio hashes for a fixed list of ROMs after N frames. Reference values are taken from MAME runs and checked by eye.
 16. Specify the enhancements and discuss backwards compatibility.
 17. CPU test: a testcpu app runs instruction tests (tools/cputest.asm) on the PC and the board, checked against MAME traces.

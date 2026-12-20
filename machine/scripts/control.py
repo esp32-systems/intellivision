@@ -52,6 +52,7 @@ MACHINE_OPTIONS = [
     ("-map",False,"where a .bin / .int with no .cfg goes, 0-6 (see help.txt)"),
     ("-fast",None,"run the CP1610 flat out"),
     ("-skip",None,"skip the title screen (the Exec is patched, in memory, until it is past)"),
+    ("-noecs",None,"no ECS hardware (fitted otherwise : keyboard, second PSG, RAM at $4000, UART ; not its ROM)"),
 ]
 
 class ControlError(Exception):

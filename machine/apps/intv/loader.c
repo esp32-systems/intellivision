@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <strings.h>
 #include <stdio.h>
 
 #include "intv.h"
@@ -235,6 +236,27 @@ static bool Range(char **text,uint32_t *from,uint32_t *to) {
     return *(*text)++ == '=';
 }
 
+//
+//      Paged ROM (a .cfg's "= $F000 PAGE 1") : kept here, shown by ecs.c when its page is selected.
+//
+#define MAX_PAGES (8)
+PSRAM_DATA static uint16_t pageWords[MAX_PAGES][0x1000];
+static int pagesUsed = 0;
+
+/**
+ * @brief      Words from-to of fileData as page n of the 4K segment at address.
+ */
+static void StorePage(uint32_t from,uint32_t to,int32_t words,uint32_t address,int pageNumber) {
+    if (pagesUsed >= MAX_PAGES) { LOG("Too many ROM pages");return; }
+    uint16_t *page = pageWords[pagesUsed++];
+    memset(page,0xFF,sizeof(pageWords[0]));
+    for (uint32_t i = from;i <= to && (int32_t)i < words;i++) {
+        uint32_t a = address + i - from;
+        if ((a >> 12) == (address >> 12)) page[a & 0xFFF] = Word(i);
+    }
+    ECSAddPage(address & 0xF000,pageNumber,page);
+}
+
 /**
  * @brief      A .cfg file : the [mapping] and [memattr] sections, for the .bin in fileData.
  *
@@ -264,9 +286,14 @@ static bool LoadCfg(const char *cfgName,int32_t words) {
         if (*line == '[') {
             snprintf(section,sizeof(section),"%s",line);
         } else if (strncmp(section,"[mapping]",9) == 0 && Range(&line,&from,&to) && Hex(&line,&address)) {
-            for (uint32_t i = from;i <= to && (int32_t)i < words;i++) {
-                MEMStoreWord(address + i - from,Word(i));
-                MEMSetType(address + i - from,address + i - from,MEM_ROM);
+            while (isspace((unsigned char)*line)) line++;
+            if (strncasecmp(line,"PAGE",4) == 0) {                                  // "= $F000 PAGE 1" : a ROM page.
+                StorePage(from,to,words,address,atoi(line + 4));
+            } else {
+                for (uint32_t i = from;i <= to && (int32_t)i < words;i++) {
+                    MEMStoreWord(address + i - from,Word(i));
+                    MEMSetType(address + i - from,address + i - from,MEM_ROM);
+                }
             }
         } else if (strncmp(section,"[memattr]",9) == 0 && Range(&line,&from,&to)) {
             while (isspace((unsigned char)*line)) line++;
@@ -342,6 +369,7 @@ bool LDRHasCartridge(void) {
  * @return     false if the Exec or GROM could not be.
  */
 bool LDRLoad(int argc,char *argv[]) {
+    pagesUsed = 0;
     if (!LoadSystem(argc,argv)) return false;
     LoadCartridge(argc,argv);
     return true;

@@ -21,6 +21,22 @@ The Intellivision has two hand controllers, left and right. Each one has:
 | Lower right button | `K` |
 | Enter (also) | `J` |
 
+## ECS keyboard
+
+The ECS hardware is fitted unless `-noecs` is given (its ROM is not used). The PC or USB keyboard is also the ECS keyboard, read through the second PSG's ports ($00FE/$00FF):
+
+| ECS key | PC key |
+|---|---|
+| A-Z, 0-9, space | the same |
+| `,` `.` `;` | the same |
+| RTN | Enter |
+| ESC | Esc |
+| CTL | either Ctrl |
+| SHIFT | either Shift |
+| arrows | the arrow keys ; Backspace is also left |
+
+A key is seen by both the ECS keyboard and the left controller's keypad mapping (digits, Enter, Backspace), so a game reading both sees both.
+
 ## Gamepads
 
 The first gamepad is the left controller, in place of the keyboard's disc and buttons (the keyboard's keypad still works). The second gamepad is the right controller.
