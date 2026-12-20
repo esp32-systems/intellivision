@@ -1,7 +1,8 @@
-  -exec <file>     the Exec ROM (8192 bytes) ; exec.bin if not given
+  -exec <file>     the Exec ROM (8192 bytes) ; exec.bin if not given, else the one
+                   built in
   -grom <file>     the GROM (2048 bytes) ; grom.bin if not given
   -voice <file>    the Intellivoice ROM (SP0256-012, 2048 bytes) ; voice.bin if not
-                   given. With no ROM there is no Intellivoice ; -voice none : none
+                   given, else the one built in ; -voice none : no Intellivoice
   -cart <file>     the cartridge : .rom (Intellicart), or .bin / .int (with a .cfg
                    beside it, if there is one) ; cart.rom, cart.bin or cart.int if
                    not given

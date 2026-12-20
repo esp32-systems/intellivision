@@ -45,9 +45,9 @@ CHUNK = 4096                                                                    
 #       so they have no meaning here.
 #
 MACHINE_OPTIONS = [
-    ("-exec",True,"the Exec ROM (8192 bytes) ; exec.bin on the storage if not given"),
+    ("-exec",True,"the Exec ROM (8192 bytes) ; exec.bin on the storage if not given, else the one built in"),
     ("-grom",True,"the GROM (2048 bytes) ; grom.bin on the storage if not given"),
-    ("-voice",True,"the Intellivoice ROM (SP0256-012, 2048 bytes) ; voice.bin on the storage if not given, none for no Intellivoice"),
+    ("-voice",True,"the Intellivoice ROM (SP0256-012, 2048 bytes) ; voice.bin on the storage if not given, else the one built in ; none for no Intellivoice"),
     ("-cart",True,"the cartridge : .rom, or .bin / .int (with its .cfg, if there is one)"),
     ("-map",False,"where a .bin / .int with no .cfg goes, 0-6 (see help.txt)"),
     ("-fast",None,"run the CP1610 flat out"),

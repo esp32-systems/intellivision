@@ -116,8 +116,27 @@ static const char *Option(int argc,char *argv[],const char *option,const char *d
 // *******************************************************************************************
 
 //
+//      The ROMs built in (builtin.c, made by tools/makebuiltin.py) : the Exec and the
+//      Intellivoice's, used when the storage has no exec.bin / voice.bin.
+//
+extern const uint8_t builtinExec[],builtinVoice[];
+extern const uint32_t builtinExecSize,builtinVoiceSize;
+
+/**
+ * @brief      A built in ROM into fileData, as if it had been read.
+ *
+ * @return     Its size, -1 if it is not built in.
+ */
+static int32_t BuiltIn(const uint8_t *data,uint32_t size,const char *what) {
+    if (size == 0 || size > sizeof(fileData)) return -1;
+    memcpy(fileData,data,size);
+    LOG("The %s built in.",what);
+    return (int32_t)size;
+}
+
+//
 //      The Intellivoice resident ROM (SP0256-012, 2048 bytes) : -voice <file>, default
-//      voice.bin. If there is none there is no Intellivoice ; -voice none leaves it out.
+//      voice.bin, else the one built in ; -voice none leaves it out.
 //
 static uint8_t voiceRom[2048];
 static bool hasVoice = false;
@@ -127,6 +146,7 @@ static void LoadVoice(int argc,char *argv[]) {
     const char *voice = Option(argc,argv,"-voice",NULL);
     if (voice != NULL && strcmp(voice,"none") == 0) return;
     int32_t size = ReadFile(voice != NULL ? voice : "voice.bin");
+    if (size < 0 && voice == NULL) size = BuiltIn(builtinVoice,builtinVoiceSize,"Intellivoice ROM");
     if (size < 0) {
         if (voice != NULL) LOG("Can't open the Intellivoice ROM %s",voice);
         return;
@@ -144,8 +164,10 @@ const uint8_t *LDRVoiceROM(void) {
 }
 
 static bool LoadSystem(int argc,char *argv[]) {
-    const char *exec = Option(argc,argv,"-exec","exec.bin");
-    int32_t size = ReadFile(exec);
+    const char *exec = Option(argc,argv,"-exec",NULL);
+    int32_t size = ReadFile(exec != NULL ? exec : "exec.bin");
+    if (size < 0 && exec == NULL) size = BuiltIn(builtinExec,builtinExecSize,"Exec");   // Not on the storage.
+    if (exec == NULL) exec = "exec.bin";
     if (size != 0x2000) { LOG("The Exec (%s) must be 8192 bytes : -exec <file>",exec);return false; }
     StoreROM(0,0x1000,0x1000);
     const char *grom = Option(argc,argv,"-grom","grom.bin");
