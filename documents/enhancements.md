@@ -2,7 +2,7 @@
 
 ## 1. Enabling the enhanced system
 
-The enhanced system is enabled by writing the sequence 'I', '5' to the unused STIC register $003F.
+The enhanced system is enabled by writing the sequence 'I', '5' ($49, $35) to the unused STIC register $003F, as two consecutive writes to $003F. If the second write is not '5', the sequence starts again. Once enabled, it cannot be undone.
 
 Until it is enabled, the ROM areas ($1000-$FFFF, except the GRAM) are write protected.
 
@@ -12,11 +12,11 @@ To be completed.
 
 ## 3. RAM
 
-When the enhanced system is enabled, the area $2000-$FFFF becomes RAM : it is writeable. All of it becomes plain RAM, including the GROM ($3000-$37FF), the GRAM ($3800-$3FFF) and the STIC aliases ($4000, $8000, $C000).
+When the enhanced system is enabled, the area $2000-$FFFF becomes RAM : it is writeable. As on hardware this would be a physical switch from ROM to RAM, its contents are undefined : the boot ROM copies the GROM characters into it (section 4). All of it becomes plain RAM, including the GROM ($3000-$37FF), the GRAM ($3800-$3FFF) and the STIC aliases ($4000, $8000, $C000).
 
-The scratchpad RAM ($0100-$01EF) becomes 16 bit. The switch code is in a cartridge which boots the enhanced system (section 4).
+When the enhanced system is enabled, the scratchpad RAM ($0100-$01EF) becomes 16 bit. The switch code is in a cartridge which boots the enhanced system (section 4).
 
-The System RAM is extended, so that it runs from $0200 to $0EFF.
+When the enhanced system is enabled, the System RAM is extended, so that it runs from $0200 to $0EFF. These RAM extensions are part of the enhanced system.
 
 ## 4. Booting
 
@@ -38,9 +38,7 @@ A new STIC, whose registers are 16 bits wide, is at $0F00-$0FFF. The old STIC ($
 | `$0F20–$0F3F` | MOB 0-31 Y |
 | `$0F40–$0F5F` | MOB 0-31 attribute |
 | `$0F60–$0F7F` | MOB 0-31 collision (MOBs 0-13 only) |
-| `$0FC0` | Unused : the display is turned on by bit 5 of the mode control register (was the active display strobe, $20) |
-| `$0FC1` | Mode select strobe (was $21) |
-| `$0FC2` | Mode control register (new, write only) |
+| `$0FC0` | Mode control register (new, write only ; replaces the active display and mode select strobes, $20 and $21) |
 | `$0FC3` | GROM address (new) |
 | `$0FC4` | GRAM address (new) |
 | `$0FC5` | Card table address (new) |
@@ -95,13 +93,13 @@ Collisions work only for MOBs 0-13, in the same way as before. The background an
 |---|---|
 | 0-13 | Collided with MOB 0-13 (was bits 0-7, MOBs 0-7) |
 | 14 | Collided with the background (was bit 8) |
-| 15 | Collided with the border (was bit 9) |
+| 15 | Collided with the border (was bit 9). Where there is no border, the edge of the screen is the border. |
 
 Latched ; a write clears it, as now. A MOB cannot collide with itself, as now.
 
 MOBs 14-31 take no part in collisions : their collision registers ($0F6E-$0F7F) read 0 and writes are ignored, and they set no bits in the registers of MOBs 0-13.
 
-### Mode control register ($0FC2)
+### Mode control register ($0FC0)
 
 Sets the size of the card table (BACKTAB), by scaling it horizontally and vertically. The MOB positions scale with it, one unit being one pixel of the mode.
 
@@ -110,10 +108,11 @@ Sets the size of the card table (BACKTAB), by scaling it horizontally and vertic
 | 0-1 | Horizontal scale : 00 x1, 01 x2, 10 x4, 11 x8 |
 | 2-3 | Vertical scale : 00 x1, 01 x2, 10 x4, 11 x8 |
 | 4 | MOB line height : 0 half a pixel row of the mode (as now), 1 one pixel row of the mode |
-| 5 | Display on : 0 off (at reset), 1 on |
-| 6-15 | Ignored |
+| 5 | Display on : 0 off (at reset), 1 on (replaces the active display strobe) |
+| 6 | Card mode : 0 Color Stack, 1 Foreground / Background (replaces the mode select strobe) |
+| 7-15 | Ignored |
 
-Only x1, x2 and x4 are supported horizontally, and x1 and x2 vertically. Any other setting (horizontal x8, vertical x4 or x8) makes the whole register 0 : 20 x 12, half height MOB lines, display off.
+Only x1, x2 and x4 are supported horizontally, and x1 and x2 vertically. Any other setting (horizontal x8, vertical x4 or x8) makes the whole register 0 : 20 x 12, half height MOB lines, display off, Color Stack mode.
 
 The display is off until bit 5 is set. The program must set the address registers before it turns the display on.
 
