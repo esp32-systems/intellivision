@@ -15,24 +15,21 @@
 //      -exec <file>    The Exec : 4096 words, big endian, at $1000. Default exec.bin.
 //      -grom <file>    The GROM : 2048 bytes. Default grom.bin.
 //      -cart <file>    The cartridge. Default cart.rom, cart.bin or cart.int, the first there is.
-//      -map <n>        Where a .bin / .int with no .cfg goes (below) ; default 0.
 //
 //      Cartridges :
 //
 //      .rom            The Intellicart format : $A8, the number of segments, its complement ;
 //                      each segment is the first and last 256 word page, the words (big
 //                      endian) and a CRC ; then tables that are not used here.
-//      .bin / .int     Words, big endian, with no addresses. If <name>.cfg is there, its
-//                      [mapping] section ("$0000 - $1FFF = $5000" : words in the file, then
-//                      the address) says where they go, and [memattr] ("$D000 - $D7FF = RAM 8")
-//                      where RAM is. Otherwise -map gives the layout.
+//      .bin / .int     Words, big endian, with no addresses. The CRC-32 of the file finds its
+//                      layout in cartMaps (cartmaps.c, made by tools/makemaps.py) ; one not
+//                      there goes at $5000-$6FFF, $D000-$DFFF, $F000-$FFFF.
 //
 // *******************************************************************************************
 
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-#include <strings.h>
 #include <stdio.h>
 
 #include "intv.h"
@@ -41,23 +38,6 @@
 #define MAX_FILE_WORDS  (0x10000)
 
 PSRAM_DATA static uint8_t fileData[MAX_FILE_WORDS * 2];                                        // A file read in.
-
-//
-//      Layouts for .bin / .int with no .cfg : pieces of the file, in order, and where each
-//      goes ; 0 size ends it.
-//
-typedef struct { uint16_t address,size; } PIECE;
-
-static const PIECE layouts[][5] = {
-    { { 0x5000,0x2000 },{ 0xD000,0x1000 },{ 0xF000,0x1000 },{ 0,0 } },             // 0
-    { { 0x5000,0x2000 },{ 0xD000,0x3000 },{ 0,0 } },                                // 1
-    { { 0x5000,0x2000 },{ 0x9000,0x3000 },{ 0xD000,0x1000 },{ 0,0 } },              // 2
-    { { 0x5000,0x2000 },{ 0x9000,0x2000 },{ 0xD000,0x1000 },{ 0xF000,0x1000 },{ 0,0 } }, // 3
-    { { 0x5000,0x3000 },{ 0x9000,0x3000 },{ 0,0 } },                                // 4
-    { { 0x6000,0x2000 },{ 0,0 } },                                                  // 5
-    { { 0x4800,0x2000 },{ 0,0 } },                                                  // 6
-};
-#define LAYOUTS ((int)(sizeof(layouts) / sizeof(layouts[0])))
 
 // *******************************************************************************************
 //
@@ -213,31 +193,8 @@ static bool LoadRom(int32_t size) {
     return true;
 }
 
-/**
- * @brief      Read a hex number, $ first.
- */
-static bool Hex(char **text,uint32_t *value) {
-    while (isspace((unsigned char)**text)) (*text)++;
-    if (**text == '$') (*text)++;
-    if (!isxdigit((unsigned char)**text)) return false;
-    *value = strtoul(*text,text,16);
-    return true;
-}
-
-/**
- * @brief      Read the "$a - $b" at the start of a line, then the '='.
- */
-static bool Range(char **text,uint32_t *from,uint32_t *to) {
-    if (!Hex(text,from)) return false;
-    while (isspace((unsigned char)**text)) (*text)++;
-    if (*(*text)++ != '-') return false;
-    if (!Hex(text,to)) return false;
-    while (isspace((unsigned char)**text)) (*text)++;
-    return *(*text)++ == '=';
-}
-
 //
-//      Paged ROM (a .cfg's "= $F000 PAGE 1") : kept here, shown by ecs.c when its page is selected.
+//      Paged ROM (a layout's "pN") : kept here, shown by ecs.c when its page is selected.
 //
 #define MAX_PAGES (8)
 PSRAM_DATA static uint16_t pageWords[MAX_PAGES][0x1000];
@@ -257,76 +214,62 @@ static void StorePage(uint32_t from,uint32_t to,int32_t words,uint32_t address,i
     ECSAddPage(address & 0xF000,pageNumber,page);
 }
 
+//
+//      The layouts of raw cartridges that do not use the default, by CRC-32 (cartmaps.c).
+//
+typedef struct { uint32_t crc;const char *layout; } CARTMAP;
+extern const CARTMAP cartMaps[];
+static const char *defaultLayout = "5000+2000 D000+1000 F000+1000";
+
 /**
- * @brief      A .cfg file : the [mapping] and [memattr] sections, for the .bin in fileData.
- *
- * @param[in]  cfgName  The .cfg file
- * @param[in]  words    Words in the .bin
- *
- * @return     false if there is no .cfg.
+ * @return     The CRC-32 (the usual one, as zip) of a block of bytes.
  */
-static bool LoadCfg(const char *cfgName,int32_t words) {
-    PSRAM_DATA static char text[8192];
-    char name[FS_MAXFILENAMESIZE+1];
-    snprintf(name,sizeof(name),"%s",cfgName);
-    int32_t handle = FSOpen(name);
-    if (handle < 0) return false;
-    int32_t size = FSRead(handle,text,sizeof(text)-1);
-    FSClose(handle);
-    text[size < 0 ? 0 : size] = '\0';
-    char section[32] = "";
-    char *line = text;
-    while (line != NULL && *line != '\0') {
-        char *next = strpbrk(line,"\r\n");
-        if (next != NULL) *next++ = '\0';
-        char *semicolon = strchr(line,';');
-        if (semicolon != NULL) *semicolon = '\0';
-        while (isspace((unsigned char)*line)) line++;
-        uint32_t from,to,address;
-        if (*line == '[') {
-            snprintf(section,sizeof(section),"%s",line);
-        } else if (strncmp(section,"[mapping]",9) == 0 && Range(&line,&from,&to) && Hex(&line,&address)) {
-            while (isspace((unsigned char)*line)) line++;
-            if (strncasecmp(line,"PAGE",4) == 0) {                                  // "= $F000 PAGE 1" : a ROM page.
-                StorePage(from,to,words,address,atoi(line + 4));
-            } else {
-                for (uint32_t i = from;i <= to && (int32_t)i < words;i++) {
-                    MEMStoreWord(address + i - from,Word(i));
-                    MEMSetType(address + i - from,address + i - from,MEM_ROM);
-                }
-            }
-        } else if (strncmp(section,"[memattr]",9) == 0 && Range(&line,&from,&to)) {
-            while (isspace((unsigned char)*line)) line++;
-            if (strncmp(line,"RAM",3) == 0) {
-                int width = atoi(line + 3);
-                MEMSetType(from,to,width == 16 ? MEM_RAM16 : MEM_RAM8);
-            }
-        }
-        line = next;
+static uint32_t CRC32(const uint8_t *data,int32_t size) {
+    uint32_t crc = 0xFFFFFFFF;
+    for (int32_t i = 0;i < size;i++) {
+        crc ^= data[i];
+        for (int b = 0;b < 8;b++) crc = (crc >> 1) ^ ((crc & 1) ? 0xEDB88320 : 0);
     }
-    LOG("Cartridge layout from %s",cfgName);
-    return true;
+    return ~crc;
 }
 
 /**
- * @brief      A .bin or .int file in fileData : by its .cfg, or a layout.
+ * @brief      A .bin or .int file in fileData, by its layout : items "AAAA+NNNN" (NNNN words
+ *             of the file at AAAA), with "pN" after (page N of that 4K segment), or
+ *             "rAAAA+NNNN" (8 bit RAM, using none of the file).
  */
-static bool LoadBin(const char *fileName,int32_t size,int layout) {
+static bool LoadBin(int32_t size) {
     int32_t words = size / 2;
-    char cfg[FS_MAXFILENAMESIZE+1];
-    snprintf(cfg,sizeof(cfg),"%s",fileName);
-    char *dot = strrchr(cfg,'.');
-    if (dot != NULL && strlen(cfg) - (dot - cfg) == 4) strcpy(dot,".cfg");
-    if (LoadCfg(cfg,words)) return true;
-    if (layout < 0 || layout >= LAYOUTS) layout = 0;
+    uint32_t crc = CRC32(fileData,size);
+    const char *layout = defaultLayout;
+    for (int i = 0;cartMaps[i].layout != NULL;i++)
+        if (cartMaps[i].crc == crc) layout = cartMaps[i].layout;
+    LOG("Cartridge CRC %08X : %s%s",(unsigned)crc,layout,layout == defaultLayout ? " (not known : the default)" : "");
     int32_t p = 0;
-    for (int i = 0;i < 5 && layouts[layout][i].size != 0 && p < words;i++) {
-        int32_t n = layouts[layout][i].size;
-        if (n > words - p) n = words - p;
-        StoreROM(p,layouts[layout][i].address,n);
-        p += n;
+    const char *t = layout;
+    while (*t != '\0') {
+        while (*t == ' ') t++;
+        if (*t == '\0') break;
+        bool ram = (*t == 'r');
+        if (ram) t++;
+        char *end;
+        uint32_t address = strtoul(t,&end,16);
+        uint32_t count = (*end == '+') ? strtoul(end + 1,&end,16) : 0;
+        int pageNumber = -1;
+        if (*end == 'p') pageNumber = (int)strtoul(end + 1,&end,10);
+        t = end;
+        if (ram) {
+            MEMSetType(address,address + count - 1,MEM_RAM8);
+        } else if (pageNumber >= 0) {
+            StorePage(p,p + count - 1,words,address,pageNumber);
+            p += count;
+        } else {
+            if ((int32_t)count > words - p) count = (words - p > 0) ? (uint32_t)(words - p) : 0;
+            StoreROM(p,address,count);
+            p += count;
+        }
     }
-    if (p < words) LOG("%d words do not fit layout %d : try another -map",(int)(words - p),layout);
+    if (p < words) LOG("%d words of the cartridge are not used by its layout",(int)(words - p));
     return true;
 }
 
@@ -349,7 +292,7 @@ static bool LoadCartridge(int argc,char *argv[]) {
     const char *dot = strrchr(cart,'.');
     bool ok;
     if (dot != NULL && (strcmp(dot,".rom") == 0 || strcmp(dot,".ROM") == 0)) ok = LoadRom(size);
-    else ok = LoadBin(cart,size,atoi(Option(argc,argv,"-map","0")));
+    else ok = LoadBin(size);
     if (ok) LOG("Cartridge %s : %d bytes",cart,(int)size);
     hasCartridge = ok;
     return ok;

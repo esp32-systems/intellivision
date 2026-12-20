@@ -8,7 +8,7 @@
 #                                       groups : a-b, c-d ...), or "all" ; prints each name
 #       badwrites.py report             documents/badwrites.md, from the results so far
 #
-import os,re,shutil,subprocess,sys,zlib
+import os,re,subprocess,sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,os.path.join(ROOT,"tools"))
@@ -17,62 +17,6 @@ import sdcard
 WORK = os.path.join(ROOT,"tools","work","badwrites")
 EMULATOR = os.path.join(ROOT,"build","intv")
 FRAMES = 1800                                                                   # 30 seconds
-HSI = "/usr/lib/mame/hash/intv.hsi"                                             # MAME's, as a test oracle only
-
-#
-#       The layouts of raw cartridges, from MAME's hash file (CRC -> extrainfo) : used only here,
-#       to write a .cfg beside a copy of the cartridge, so it is not run with the wrong map.
-#       Extrainfo : mapper, four ROM segments, RAM, extra. A segment byte is the address's top
-#       nibble ($4 is $4800) and the size in 2K words ; the RAM byte is the same.
-#
-def Layouts():
-    table = {}
-    if os.path.exists(HSI):
-        text = open(HSI).read()
-        for crc,body in re.findall(r'<hash crc32="(\w+)"[^>]*>(.*?)</hash>',text,re.S):
-            m = re.search(r"<extrainfo>([^<]*)",body)
-            if m and len(m.group(1).split()) == 7:
-                table[int(crc,16)] = [int(v) for v in m.group(1).split()]
-    return table
-
-def Segment(code):
-    address = (code >> 4) << 12
-    return (0x4800 if address == 0x4000 else address),(code & 15) * 0x800
-
-def Prepare(cart,layouts):
-    """A copy of the cartridge in WORK/carts, with a .cfg if MAME's hash file has its layout.
-       Returns the copy and a note of the layout used."""
-    folder = os.path.join(WORK,"carts")
-    os.makedirs(folder,exist_ok = True)
-    copy = os.path.join(folder,cart)
-    shutil.copyfile(os.path.join(ROMS,cart),copy)
-    base,ext = os.path.splitext(copy)
-    if os.path.exists(base + ".cfg"):
-        os.remove(base + ".cfg")
-    if ext not in (".int",".bin"):
-        return copy,"own (Intellicart .rom)"
-    data = open(copy,"rb").read()
-    info = layouts.get(zlib.crc32(data))
-    if info is None:
-        return copy,"-map 0 (not in MAME's list)"
-    lines,p,where = ["[mapping]"],0,[]
-    for code in info[1:5]:
-        if code == 0:
-            continue
-        address,size = Segment(code)
-        size = min(size,len(data) // 2 - p)
-        if size <= 0:
-            break
-        lines.append("${0:04X} - ${1:04X} = ${2:04X}".format(p,p + size - 1,address))
-        where.append("${0:04X}-${1:04X}".format(address,address + size - 1))
-        p += size
-    if info[5] != 0:
-        address,size = Segment(info[5])
-        lines += ["[memattr]","${0:04X} - ${1:04X} = RAM 8".format(address,address + size - 1)]
-        where.append("RAM ${0:04X}-${1:04X}".format(address,address + size - 1))
-    open(base + ".cfg","w").write("\n".join(lines) + "\n")
-    note = " ".join(where) + (" (needs the ECS)" if info[0] == 1 else "")
-    return copy,note
 
 def Folders():
     carts = [os.path.basename(src) for dest,src in sdcard.Layout() if dest.startswith("carts/")]
@@ -80,21 +24,21 @@ def Folders():
 
 def Run(folders):
     os.makedirs(WORK,exist_ok = True)
-    layouts = Layouts()
     for folder,carts in Folders():
         if "all" not in folders and folder not in folders:
             continue
         for cart in carts:
             out = os.path.join(WORK,cart + ".txt")
-            copy,note = Prepare(cart,layouts)
-            open(out + ".map","w").write(note + "\n")
             p = subprocess.run([EMULATOR,"-headless","-fast","-skip","-autoplay","-frames",str(FRAMES),
-                                "-cart",copy,"-badwrites",out],
+                                "-cart",os.path.join(ROMS,cart),"-badwrites",out],
                                cwd = WORK,capture_output = True,text = True,timeout = 300)
             log = (p.stdout + p.stderr).strip().splitlines()
             ended = [l for l in log if "jumped" in l or "exiting" in l]
             with open(out + ".log","w") as f:
                 f.write("\n".join(log) + "\n")
+            m = [l for l in log if "Cartridge CRC" in l]
+            note = m[0].split(" : ",1)[1].strip() if m else "own (Intellicart .rom)"
+            open(out + ".map","w").write(note + "\n")
             if not os.path.exists(out):
                 open(out,"w").close()
             n = sum(1 for _ in open(out))
@@ -157,11 +101,12 @@ def Report():
           "Every write to an address with nothing there, or to ROM (the Exec, the GROM or the cartridge), "
           "was recorded (`-badwrites`). Writes to the GRAM aliases ($7800, $B800, $F800 ...) are not counted : "
           "they are real GRAM writes.".format(FRAMES),"",
-          "The Intellivoice was fitted (its ROM built in) ; the ECS was not, so ECS addresses count as nothing there.","",
-          "The .bin / .int files have no addresses in them. For those in MAME's hash file (`intv.hsi`, used only "
-          "by this test, as an oracle) a .cfg with that layout was put beside a copy ; the others were run with "
-          "`-map 0` ($5000-$6FFF, $D000-$DFFF, $F000-$FFFF). A cartridge run with the wrong layout shows "
-          "writes everywhere, so a few results below may be layout and not the cartridge.","",
+          "The Intellivoice was fitted (its ROM built in), and the ECS hardware (the default : its second PSG "
+          "at $00F0-$00FF, UART at $00E0-$00E3, 2K RAM at $4000-$47FF, page switching ; not its ROM).","",
+          "The .bin / .int files have no addresses in them : the emulator finds each one's layout by the CRC "
+          "of the file (cartmaps.c) ; one it does not know goes at $5000-$6FFF, $D000-$DFFF, $F000-$FFFF. "
+          "A cartridge run with the wrong layout shows writes everywhere, so a few results below may be "
+          "the layout and not the cartridge.","",
           "This is not a test of whether they work : that is stage 15.","",
           "**{0} cartridges run, {1} clean, {2} with bad writes.**".format(len(results),len(results) - len(bad),len(bad)),"",
           "## Summary","",
@@ -170,19 +115,19 @@ def Report():
         areas = sorted(set(Area(e[0]) for e in entries))
         md.append("| {0} | {1} | {2} | {3} | {4} |".format(cart.replace("|","/"),len(entries),sum(e[2] for e in entries),", ".join(areas),note))
     md += ["","## Notes","",
-           "- **ECS probes.** The Super Pro games (Body Slam, Chip Shot, Deep Pockets, Pole Position, Spiker!, "
-           "Stadium Mud Buggies, Super Pro Decathlon) and Tetris write once to each of 190 addresses across $0040-$00FF : "
-           "the same routine looking for the ECS (its UART at $00E0 and PSG at $00F0). The Song Players, 4-Tris and "
-           "the Movable Object demo write to the ECS PSG at $00F0-$00FF. These will be real once the ECS is fitted (stage 13).",
-           "- **$4000-$4FFF** : nothing there without the ECS (its RAM is at $4000) ; Scooby Doo, Melody Blaster, "
-           "Mr. Basic and the World Series games write there. World Series Major League Baseball needs the ECS.",
+           "- **Clearing $0040-$00FF.** The Super Pro games (Body Slam, Chip Shot, Deep Pockets, Pole Position, "
+           "Spiker!, Stadium Mud Buggies, Super Pro Decathlon) and Tetris write 0 once to each address from $0040 "
+           "to $00EF, missing out the Intellivoice ($0080-$0081) and the ECS's UART ($00E0-$00E3) : 170 writes "
+           "to addresses with nothing there. Harmless.",
            "- **$0360-$0FFF** : a handful of writes just past the 16 bit RAM, in many games (Dracula, Dragonfire, "
            "Fathom, Ice Trek, Safecracker, Swords and Serpents, Tropical Trouble, White Water!, Venture, River Raid ...) : "
            "most likely a table or clear loop overrunning the RAM by a little. Harmless on the console.",
            "- **Probably the layout, not the cartridge** : the Intellicart .bin demos (their .rom copies, which carry "
-           "their own layout, are clean), Minotaur v1.1.bin, IntyOS, Game Factory and the ROM checksummer are not in "
-           "MAME's list and have no .cfg, so ran with `-map 0`. They write to cartridge space that is RAM, or ROM at "
-           "another address, on the cartridge they were made for.",
+           "their own layout, are clean), Minotaur v1.1.bin and IntyOS are not in the layout table, so ran with the "
+           "default layout. They write to cartridge space that is RAM, or ROM at another address, on the cartridge "
+           "they were made for.",
+           "- **World Series Major League Baseball** needs the ECS's ROM, which is not used, so it does not get "
+           "going (a black screen) : its result means little.",
            "- **B-17 Bomber** writes to the Exec ROM ($1000-$102E, about 1300 writes from $5429 / $543E) : a "
            "real write to ROM, ignored by the console.",
            "","## Details","",

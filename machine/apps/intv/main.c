@@ -217,9 +217,9 @@ uint16_t CPURead(uint16_t address) {
             return memory[address] & 0xFF;
         case MEM_STIC:
             return STICRegistersAvailable(now) ? STICRead(address,now) : address;
-        case MEM_STIC_ALIAS:                                                        // The STIC sees it ; the CPU doesn't.
-            if (STICRegistersAvailable(now)) STICRead(address,now);
-            return 0xFFFF;
+        case MEM_STIC_ALIAS:                                                        // The STIC sees it ; the CPU doesn't
+            if (STICRegistersAvailable(now)) STICRead(address,now);                 // (but the ECS's RAM at $4000).
+            return (address < 0x4040 && address >= 0x4000 && ECSIsFitted()) ? (memory[address] & 0xFF) : 0xFFFF;
         case MEM_PSG:
             if (address == 0x1FE) PSGSetPortInput(0,0,ReadController(1));           // Right
             if (address == 0x1FF) PSGSetPortInput(0,1,ReadController(0));           // Left
@@ -261,6 +261,7 @@ void CPUWrite(uint16_t address,uint16_t data) {
         case MEM_STIC:
         case MEM_STIC_ALIAS:
             if (STICRegistersAvailable(now)) STICWrite(address,data,now);
+            if (address < 0x4040 && address >= 0x4000 && ECSIsFitted()) memory[address] = data & 0xFF;   // ECS RAM too.
             break;
         case MEM_PSG:
             PSGWrite(0,address & 15,data & 0xFF);                                   // The console's PSG.
@@ -476,7 +477,7 @@ static bool StartMachine(int argc,char *argv[]) {
 //      The machine options : the ones kept, and that the menu carries on to the next
 //      cartridge. The same as control.py's MACHINE_OPTIONS (and help.txt).
 //
-static const char *valueOptions[] = { "-exec","-grom","-voice","-cart","-map",NULL };
+static const char *valueOptions[] = { "-exec","-grom","-voice","-cart",NULL };
 static const char *flagOptions[] = { "-fast","-skip","-noecs",NULL };
 
 /**
@@ -534,7 +535,7 @@ bool CTLLoad(int argc,char *argv[]) {
 }
 
 /**
- * @brief      The cartridge menu's choice : the options now, with this -cart (and no -map) ;
+ * @brief      The cartridge menu's choice : the options now, with this -cart ;
  *             kept, as control.py's LOAD is.
  *
  * @param[in]  fileName  The cartridge, on the storage
@@ -547,9 +548,9 @@ bool MACLoadCartridge(const char *fileName) {
     int argc = 0;
     argv[argc++] = "intv";
     for (int i = 1;i < optionCount && argc < MAX_OPTIONS - 4;i++) {                 // The machine options now, but
-        int n = MachineOption(optionList[i]);                                       // not -cart and -map.
+        int n = MachineOption(optionList[i]);                                       // not -cart.
         if (n == 0 || i + n - 1 >= optionCount) continue;
-        bool drop = strcmp(optionList[i],"-cart") == 0 || strcmp(optionList[i],"-map") == 0;
+        bool drop = strcmp(optionList[i],"-cart") == 0;
         for (int j = 0;j < n;j++,i++) {
             if (drop) continue;
             snprintf(text[argc],sizeof(text[argc]),"%s",optionList[i]);            // (StartMachine copies them.)

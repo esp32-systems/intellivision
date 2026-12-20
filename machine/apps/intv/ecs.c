@@ -94,16 +94,16 @@ bool ECSAddPage(uint16_t address,int pageNumber,const uint16_t *words) {
 /**
  * @brief      A write, that may select a page.
  *
- * @return     true if it did (a segment with page images, $xA5y to $xFFF).
+ * @return     true if it did ($xA5y to $xFFF, with the ECS fitted or page images there).
  */
 bool ECSPageWrite(uint16_t address,uint16_t data) {
     if ((address & 0x0FFF) != 0x0FFF || (data & 0x0FF0) != 0x0A50 || (data >> 12) != (address >> 12)) return false;
     int seg = address >> 12;
-    bool paged = false;                                                             // Nothing paged here.
-    for (int p = 0;p < PAGES;p++) paged = paged || (image[seg][p] != NULL);
+    bool paged = fitted;                                                            // The ECS's page registers, or
+    for (int p = 0;p < PAGES;p++) paged = paged || (image[seg][p] != NULL);         // a paged cartridge's.
     if (!paged) return false;
     page[seg] = data & 15;
-    Remap(seg);
+    if (baseData[seg] != NULL) Remap(seg);
     return true;
 }
 
@@ -133,7 +133,8 @@ void ECSFit(bool fit) {
     fitted = fit;
     PSGEnable(1,fitted);
     if (!fitted) return;
-    MEMSetType(0x4000,0x47FF,MEM_RAM8);                                             // Its RAM.
+    MEMSetType(0x4040,0x47FF,MEM_RAM8);                                             // Its RAM ($4000-$403F is also
+                                                                                    // the STIC's alias : main.c).
     MEMSetType(0x00E0,0x00E3,MEM_UART);
     MEMSetType(0x00F0,0x00FF,MEM_PSG2);
     memset(uart,0,sizeof(uart));

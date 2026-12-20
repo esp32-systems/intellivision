@@ -18,8 +18,7 @@
 #
 #           control.py -cart "astrosmash.int"
 #
-#       uploads the files they name to the storage (SD card), with a .cfg beside a cartridge,
-#       and has the emulator load them and start, as build/intv -cart ... would. The two are
+#       uploads the files they name to the storage (SD card), and has the emulator load them and start, as build/intv -cart ... would. The two are
 #       KEPT IN SYNC : an option added to or changed in one is added to or changed in the
 #       other (MACHINE_OPTIONS below, and help.txt).
 #
@@ -48,8 +47,7 @@ MACHINE_OPTIONS = [
     ("-exec",True,"the Exec ROM (8192 bytes) ; exec.bin on the storage if not given, else the one built in"),
     ("-grom",True,"the GROM (2048 bytes) ; grom.bin on the storage if not given, else the one built in"),
     ("-voice",True,"the Intellivoice ROM (SP0256-012, 2048 bytes) ; voice.bin on the storage if not given, else the one built in ; none for no Intellivoice"),
-    ("-cart",True,"the cartridge : .rom, or .bin / .int (with its .cfg, if there is one)"),
-    ("-map",False,"where a .bin / .int with no .cfg goes, 0-6 (see help.txt)"),
+    ("-cart",True,"the cartridge : .rom, or .bin / .int (its layout found by its CRC)"),
     ("-fast",None,"run the CP1610 flat out"),
     ("-skip",None,"skip the title screen (the Exec is patched, in memory, until it is past)"),
     ("-noecs",None,"no ECS hardware (fitted otherwise : keyboard, second PSG, RAM at $4000, UART ; not its ROM)"),
@@ -272,10 +270,6 @@ def LoadMachine(link,args):
                 name = value
             elif isFile:
                 name = Upload(storage,value)
-                if option == "-cart":                                           # Its .cfg, if it has one.
-                    cfg = os.path.splitext(value)[0] + ".cfg"
-                    if os.path.isfile(cfg):
-                        Upload(storage,cfg)
                 value = name
             options += [option,str(value)]
     link.Command("LOAD",Hex(b"".join(o.encode("latin-1") + b"\0" for o in options)),timeout = 20)

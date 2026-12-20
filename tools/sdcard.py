@@ -57,15 +57,12 @@ def Groups(names):
 
 def Layout():
     """[(path on the storage, file in roms/)]"""
-    files = sorted(f for f in os.listdir(ROMS) if os.path.splitext(f)[1].lower() in (".int",".bin",".rom",".cfg"))
+    files = sorted(f for f in os.listdir(ROMS) if os.path.splitext(f)[1].lower() in (".int",".bin",".rom"))
     out = [(dest,src) for src,dest in SYSTEM.items()]
-    carts = [f for f in files if f not in SYSTEM and not f.lower().endswith(".cfg")]
+    carts = [f for f in files if f not in SYSTEM]
     for folder,group in Groups(carts):
         for f in group:
             out.append(("carts/{0}/{1}".format(folder,f),f))
-            cfg = os.path.splitext(f)[0] + ".cfg"
-            if cfg in files:
-                out.append(("carts/{0}/{1}".format(folder,cfg),cfg))
     return out
 
 def Main():
