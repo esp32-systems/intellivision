@@ -136,7 +136,6 @@ def Report():
             addr = "${0:04X}".format(first) if first == last else "${0:04X}-${1:04X}".format(first,last)
             md.append("| {0} | {1} | {2} | {3} | ${4:04X} | ${5:04X} |".format(addr,Area(first),kinds.get(kind,kind),count,pc,data))
         md.append("")
-    md += ["## Clean",""," , ".join(r[0] for r in results if not r[1]),""]
     open(os.path.join(ROOT,"documents","badwrites.md"),"w").write("\n".join(md))
     print("documents/badwrites.md : {0} run, {1} with bad writes".format(len(results),len(bad)))
 
