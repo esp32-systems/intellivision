@@ -47,6 +47,9 @@ static FILE *speechFile = NULL;
 static const char *badWritesName = NULL;                                            // -badwrites <file> : writes to
 static uint32_t *badWrites = NULL;                                                  // nothing, or to ROM : how many
 static uint16_t *badWritePC = NULL,*badWriteData = NULL;                            // at each address, the first PC
+static int32_t watchAddress = -1;                                                   // -watchwrite <hex> : writes to it
+static uint32_t watchCount = 0;                                                     // counted, the first PC and data.
+static uint16_t watchPC = 0,watchData = 0;
 static bool autoPlay = false;                                                       // and data. -autoplay : presses.                                                     // -speech : the Intellivoice, 10 kHz.
 static uint32_t speechSamples = 0;                                                      // -sound : the PSG, in emulated time.
 static uint32_t soundSamples = 0;
@@ -243,6 +246,7 @@ uint16_t CPURead(uint16_t address) {
  */
 void CPUWrite(uint16_t address,uint16_t data) {
     uint64_t now = cpu1610.cycles;
+    if (address == watchAddress && watchCount++ == 0) { watchPC = cpu1610.r[7];watchData = data; }
     bool gramAlias = (address & 0x7800) == 0x7800 && address >= 0x7800 && (address >> 12) != 0x3;
     if (gramAlias && STICGraphicsAvailable(now))                                    // GRAM's write aliases
         gramData[address & 0x1FF] = data & 0xFF;                                    // ($7800, $B800, $F800).
@@ -341,6 +345,11 @@ static void SpeechTap(int16_t sample) {
  */
 static void CloseFiles(void) {
     WriteBadWrites();
+    if (watchAddress >= 0) {
+        LOG("-watchwrite $%04X : %u writes, the first at PC $%04X (after it), data $%04X",
+            (unsigned)watchAddress,(unsigned)watchCount,watchPC,watchData);
+        watchAddress = -1;
+    }
     if (speechFile != NULL) { WavHeader(speechFile,SPK_SAMPLE_RATE,speechSamples);fclose(speechFile);speechFile = NULL; }
     if (traceFile != NULL) { fclose(traceFile);traceFile = NULL; }
     if (soundFile != NULL) { SoundHeader();fclose(soundFile);soundFile = NULL; }
@@ -605,6 +614,8 @@ int MAINPROGRAM(int argc,char *argv[]) {
         badWriteData = calloc(0x10000,sizeof(uint16_t));
         if (badWrites == NULL || badWritePC == NULL || badWriteData == NULL) badWrites = NULL;
     }
+    const char *watch = Option(argc,argv,"-watchwrite");                            // -watchwrite <hex> (tests).
+    if (watch != NULL) watchAddress = (int32_t)(strtoul(watch + (watch[0] == '$'),NULL,16) & 0xFFFF);
     autoPlay = Flag(argc,argv,"-autoplay");                                         // -autoplay : press things (tests).
     if (!ECSHoldKey(Option(argc,argv,"-ecskey"))) LOG("-ecskey : no such key");      // -ecskey : an ECS key held (tests).
     const char *speech = Option(argc,argv,"-speech");                               // -speech <file> : the Intellivoice

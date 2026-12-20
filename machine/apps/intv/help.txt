@@ -16,6 +16,7 @@
   -speech <file>   write the Intellivoice alone to a WAV file, at its 10 kHz
   -badwrites <file> list the writes to nothing or to ROM from $1000 up (address, what,
                    count, PC, data)
+  -watchwrite <a>  count the writes to address a (hex), log them at the end (tests)
   -autoplay        press the controls in a fixed pattern, to get into games (tests)
   -ecskey <key>    hold an ECS keyboard key down (tests) : a-z, 0-9, , . ; space enter
                    esc shift ctrl up down left right
