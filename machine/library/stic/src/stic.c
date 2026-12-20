@@ -71,8 +71,9 @@ static int stackPointer;                                                        
 
 PSRAM_DATA static uint8_t background[CH/2][CW];                                                // Background colours, by row.
 PSRAM_DATA static uint8_t foreground[CH/2][CW];                                                // 1 where a pixel is foreground.
-PSRAM_DATA static uint8_t work[CH][CW];                                                        // The frame being made,
-PSRAM_DATA static uint8_t shown[CH][CW];                                                       // and the last one finished.
+PSRAM_DATA static uint8_t frames[2][CH][CW];                                                   // The frame being made, and the
+static uint8_t (*volatile shown)[CW] = frames[0];                                   // last one finished (shown) : they
+static uint8_t (*work)[CW] = frames[1];                                             // swap, at the end of a frame.
 
 //
 //      The palette, $RRGGBB.
@@ -93,7 +94,7 @@ static const uint32_t palette[16] = {
  */
 void STICReset(uint64_t now) {
     memset(reg,0,sizeof(reg));
-    memset(shown,0,sizeof(shown));
+    memset(frames,0,sizeof(frames));
     colourStackMode = true;
     displayRequested = displayOn = false;
     frameStart = now;frameCount = 0;
@@ -174,52 +175,54 @@ static inline uint8_t CardRow(bool inGram,int card,int row) {
 }
 
 /**
- * @brief      Set a background pixel (in picture coordinates, before the delays).
- */
-static inline void Plot(int x,int y,int colour,bool isForeground) {
-    x += STIC_BORDER + (reg[0x30] & 7);
-    y += STIC_BORDER + (reg[0x31] & 7);
-    if (x >= STIC_BORDER + 159 || y >= STIC_BORDER + 96) return;                   // Off the picture.
-    background[y][x] = colour;
-    foreground[y][x] = isForeground;
-}
-
-/**
- * @brief      Draw a row of 20 cards into the background, from BACKTAB.
+ * @brief      Draw a row of 20 cards into the background, from BACKTAB. The delay registers
+ *             move it right and down ; what goes past the picture's window is lost.
  *
  * @param[in]  row   0-11
  */
 static void DrawRow(int row) {
+    int dx = STIC_BORDER + (reg[0x30] & 7),dy = STIC_BORDER + (reg[0x31] & 7);
     for (int col = 0;col < 20;col++) {
         uint16_t w = backtab[row * 20 + col];
-        int x0 = col * 8,y0 = row * 8;
+        int x0 = col * 8 + dx,y0 = row * 8 + dy;
+        int width = STIC_BORDER + 159 - x0;                                         // Pixels of it in the window
+        if (width <= 0) continue;
+        if (width > 8) width = 8;
         if (colourStackMode && (w & 0x1800) == 0x1000) {                            // Colored Squares
             int colour[4] = { w & 7,(w >> 3) & 7,(w >> 6) & 7,((w >> 9) & 3) | ((w >> 11) & 4) };
-            for (int i = 0;i < 4;i++) {
-                int c = (colour[i] == 7) ? (reg[0x28 + stackPointer] & 15) : colour[i];
-                for (int y = 0;y < 4;y++)
-                    for (int x = 0;x < 4;x++)
-                        Plot(x0 + (i & 1) * 4 + x,y0 + (i >> 1) * 4 + y,c,colour[i] != 7);
+            for (int y = 0;y < 8;y++) {
+                int ty = y0 + y;
+                if (ty >= STIC_BORDER + 96) break;
+                uint8_t *bg = background[ty],*fg = foreground[ty];
+                for (int x = 0;x < width;x++) {
+                    int c = colour[(x >> 2) + ((y >> 2) << 1)];
+                    bg[x0 + x] = (c == 7) ? (reg[0x28 + stackPointer] & 15) : c;
+                    fg[x0 + x] = (c != 7);
+                }
             }
             continue;
         }
         bool inGram = (w & 0x0800) != 0;
-        int fg,bg,card;
+        int fgc,bgc,card;
         if (colourStackMode) {                                                      // Color Stack
             if (w & 0x2000) stackPointer = (stackPointer + 1) & 3;
-            bg = reg[0x28 + stackPointer] & 15;
-            fg = (w & 7) | ((w >> 9) & 8);
+            bgc = reg[0x28 + stackPointer] & 15;
+            fgc = (w & 7) | ((w >> 9) & 8);
             card = (w >> 3) & (inGram ? 0x3F : 0xFF);
         } else {                                                                    // Foreground/Background
-            fg = w & 7;
-            bg = ((w >> 9) & 3) | ((w >> 11) & 4) | ((w >> 9) & 8);
+            fgc = w & 7;
+            bgc = ((w >> 9) & 3) | ((w >> 11) & 4) | ((w >> 9) & 8);
             card = (w >> 3) & 0x3F;
         }
         for (int y = 0;y < 8;y++) {
+            int ty = y0 + y;
+            if (ty >= STIC_BORDER + 96) break;
             uint8_t bits = CardRow(inGram,card,y);
-            for (int x = 0;x < 8;x++) {
-                bool set = (bits & (0x80 >> x)) != 0;
-                Plot(x0 + x,y0 + y,set ? fg : bg,set);
+            uint8_t *bg = background[ty] + x0,*fg = foreground[ty] + x0;
+            for (int x = 0;x < width;x++,bits <<= 1) {
+                bool set = (bits & 0x80) != 0;
+                bg[x] = set ? fgc : bgc;
+                fg[x] = set;
             }
         }
     }
@@ -242,51 +245,81 @@ static void ClearBackground(void) {
 //
 // *******************************************************************************************
 
-/**
- * @return     true if a canvas pixel (x, half line y) is in the border : outside the
- *             picture's window, or in the extended border.
- */
-static bool InBorder(int x,int y) {
-    int left = STIC_BORDER + ((reg[0x32] & 1) ? 8 : 0);
-    int top = (STIC_BORDER + ((reg[0x32] & 2) ? 8 : 0)) * 2;
-    return x < left || x >= STIC_BORDER + 159 || y < top || y >= (STIC_BORDER + 96) * 2;
+//
+//      The picture's window this frame (canvas pixels, half lines) : outside it is border.
+//
+static int winLeft,winRight,winTop,winBottom;
+
+static inline bool InBorder(int x,int y) {
+    return x < winLeft || x >= winRight || y < winTop || y >= winBottom;
 }
 
+//
+//      A MOB, drawn : a box at (left,top), each half line of it 16 bits (bit 0 the leftmost
+//      pixel), clipped to the canvas.
+//
+#define MOB_MAX_LINES (16 * 8)                                                      // 16 rows, quadruple, double.
+
+typedef struct {
+    bool present;                                                                   // X is not 0.
+    int left,top,lines;
+    uint16_t bits[MOB_MAX_LINES];
+} MOBBOX;
+
+static MOBBOX mobs[8];                                                              // (Internal RAM : small, and used
+                                                                                    // a lot.)
 /**
- * @brief      Draw a MOB into a mask (1 where it has a pixel), at canvas resolution.
+ * @brief      Draw a MOB into its box.
  *
  * @param[in]  n     MOB 0-7
- * @param      mask  CH x CW
- *
- * @return     false if it has no pixels (X = 0).
  */
-static bool MOBMask(int n,uint8_t mask[CH][CW]) {
+static void MOBMask(int n) {
+    MOBBOX *m = &mobs[n];
     uint16_t rx = reg[n],ry = reg[8 + n],ra = reg[0x10 + n];
-    if ((rx & MX_X) == 0) return false;
-    memset(mask,0,CH * CW);
-    int width = (rx & MX_WIDE) ? 16 : 8;
+    m->present = (rx & MX_X) != 0;
+    m->lines = 0;
+    if (!m->present) return;
+    bool wide = (rx & MX_WIDE) != 0;
     int rows = (ry & MY_16ROWS) ? 16 : 8;
     int rowHeight = ((ry & MY_DOUBLE) ? 2 : 1) * ((ry & MY_QUAD) ? 4 : 1);          // Half lines
-    int left = (rx & MX_X) + (reg[0x30] & 7);
-    int top = ((ry & MY_Y) + (reg[0x31] & 7)) * 2;
+    m->left = (rx & MX_X) + (reg[0x30] & 7);
+    m->top = ((ry & MY_Y) + (reg[0x31] & 7)) * 2;
+    int clip = CW - m->left;                                                        // Pixels left on the canvas.
+    uint16_t keep = (clip >= 16) ? 0xFFFF : (clip <= 0) ? 0 : (uint16_t)((1u << clip) - 1);
     bool inGram = (ra & MA_GRAM) != 0;
     int card = (ra >> 3) & ((inGram || !colourStackMode) ? 0x3F : 0xFF);            // GRAM, or FGBG mode : 64 cards.
     if (ry & MY_16ROWS) card &= ~1;                                                 // 16 rows : an even card, then odd.
+    int lines = rows * rowHeight;
+    if (m->top + lines > CH) lines = CH - m->top;                                   // (Clipped at the bottom.)
+    if (lines < 0) lines = 0;
+    m->lines = lines;
     for (int r = 0;r < rows;r++) {
         int src = (ry & MY_YFLIP) ? rows - 1 - r : r;
-        uint8_t bits = inGram ? gram[(card * 8 + src) & 0x1FF] : grom[(card * 8 + src) & 0x7FF];
+        uint8_t data = inGram ? gram[(card * 8 + src) & 0x1FF] : grom[(card * 8 + src) & 0x7FF];
+        uint16_t b = 0;                                                             // Bit 0 : the leftmost pixel.
+        for (int x = 0;x < (wide ? 16 : 8);x++) {
+            int bit = wide ? x / 2 : x;
+            if (ry & MY_XFLIP) bit = 7 - bit;
+            if (data & (0x80 >> bit)) b |= (uint16_t)(1u << x);
+        }
+        b &= keep;
         for (int h = 0;h < rowHeight;h++) {
-            int y = top + r * rowHeight + h;
-            if (y < 0 || y >= CH) continue;
-            for (int x = 0;x < width;x++) {
-                int bit = (rx & MX_WIDE) ? x / 2 : x;
-                if (ry & MY_XFLIP) bit = 7 - bit;
-                int cx = left + x;
-                if (cx >= 0 && cx < CW && (bits & (0x80 >> bit))) mask[y][cx] = 1;
-            }
+            int line = r * rowHeight + h;
+            if (line < lines) m->bits[line] = b;
         }
     }
-    return true;
+}
+
+/**
+ * @return     MOB m's pixels on half line y, lined up with MOB n's box (bit 0 n's left).
+ */
+static inline uint32_t MOBLineAt(const MOBBOX *m,int y,int nLeft) {
+    int line = y - m->top;
+    if (line < 0 || line >= m->lines) return 0;
+    int shift = m->left - nLeft;
+    if (shift >= 16 || shift <= -16) return 0;
+    uint32_t b = m->bits[line];
+    return (shift >= 0) ? (b << shift) : (b >> -shift);
 }
 
 /**
@@ -294,33 +327,56 @@ static bool MOBMask(int n,uint8_t mask[CH][CW]) {
  *             in front), the collisions found, and the frame shown.
  */
 static void FinishFrame(void) {
-    PSRAM_DATA static uint8_t masks[8][CH][CW];
-    bool present[8];
-    for (int y = 0;y < CH;y++)                                                      // Background, half lines, and the
-        for (int x = 0;x < CW;x++)                                                  // border (extended or not).
-            work[y][x] = InBorder(x,y) ? (reg[0x2C] & 15) : background[y/2][x];
-    for (int n = 0;n < 8;n++) present[n] = MOBMask(n,masks[n]);
+    uint8_t border = reg[0x2C] & 15;
+    winLeft = STIC_BORDER + ((reg[0x32] & 1) ? 8 : 0);
+    winRight = STIC_BORDER + 159;
+    winTop = (STIC_BORDER + ((reg[0x32] & 2) ? 8 : 0)) * 2;
+    winBottom = (STIC_BORDER + 96) * 2;
+    for (int y = 0;y < CH;y++) {                                                    // Background, half lines, and the
+        uint8_t *line = work[y];                                                    // border (extended or not).
+        if (y < winTop || y >= winBottom) { memset(line,border,CW);continue; }
+        memset(line,border,winLeft);
+        memcpy(line + winLeft,&background[y/2][winLeft],winRight - winLeft);
+        memset(line + winRight,border,CW - winRight);
+    }
+    for (int n = 0;n < 8;n++) MOBMask(n);
     for (int n = 7;n >= 0;n--) {                                                    // Draw : 7 first, 0 last (on top).
-        if (!present[n] || !(reg[n] & MX_VISIBLE)) continue;
+        const MOBBOX *m = &mobs[n];
+        if (!m->present || !(reg[n] & MX_VISIBLE)) continue;
         int colour = (reg[0x10 + n] & 7) | ((reg[0x10 + n] >> 9) & 8);
         bool behind = (reg[0x10 + n] & MA_BEHIND) != 0;
-        for (int y = 0;y < CH;y++)
-            for (int x = 0;x < CW;x++)
-                if (masks[n][y][x] && !InBorder(x,y) && !(behind && foreground[y/2][x]))
-                    work[y][x] = colour;
+        for (int line = 0;line < m->lines;line++) {
+            int y = m->top + line;
+            uint16_t b = m->bits[line];
+            for (int x = 0;b != 0;x++,b >>= 1) {
+                if (!(b & 1)) continue;
+                int cx = m->left + x;
+                if (!InBorder(cx,y) && !(behind && foreground[y/2][cx])) work[y][cx] = colour;
+            }
+        }
     }
     for (int n = 0;n < 8;n++) {                                                     // Collisions, latched.
-        if (!present[n] || !(reg[n] & MX_COLLIDE)) continue;
-        for (int y = 0;y < CH;y++)
-            for (int x = 0;x < CW;x++) {
-                if (!masks[n][y][x]) continue;
-                if (InBorder(x,y)) reg[0x18 + n] |= 0x200;
-                else if (foreground[y/2][x]) reg[0x18 + n] |= 0x100;
-                for (int m = 0;m < 8;m++)
-                    if (m != n && present[m] && (reg[m] & MX_COLLIDE) && masks[m][y][x]) reg[0x18 + n] |= (1 << m);
+        const MOBBOX *m = &mobs[n];
+        if (!m->present || !(reg[n] & MX_COLLIDE)) continue;
+        for (int line = 0;line < m->lines;line++) {
+            int y = m->top + line;
+            uint32_t b = m->bits[line];
+            if (b == 0) continue;
+            for (int o = 0;o < 8;o++) {                                             // Other MOBs here.
+                if (o == n || !mobs[o].present || !(reg[o] & MX_COLLIDE)) continue;
+                if (MOBLineAt(&mobs[o],y,m->left) & b) reg[0x18 + n] |= (1 << o);
             }
+            for (int x = 0;b != 0;x++,b >>= 1) {                                    // The border, the background.
+                if (!(b & 1)) continue;
+                int cx = m->left + x;
+                if (InBorder(cx,y)) reg[0x18 + n] |= 0x200;
+                else if (foreground[y/2][cx]) reg[0x18 + n] |= 0x100;
+            }
+        }
     }
-    memcpy(shown,work,sizeof(shown));
+    uint8_t (*made)[CW] = work;                                                     // Show it.
+    work = shown;
+    shown = made;
 }
 
 // *******************************************************************************************
@@ -350,7 +406,7 @@ int STICUpdate(uint64_t now) {
         frameStart += STIC_FRAME_CYCLES;
         if (now - frameStart >= STIC_FRAME_CYCLES) frameStart = now;                // (Far behind : start again.)
         frameCount++;
-        if (!displayOn) memset(shown,0,sizeof(shown));                              // Not enabled : black.
+        if (!displayOn) memset(shown,0,CH * CW);                                    // Not enabled : black.
         displayRequested = false;
         displayOn = false;
         nextRow = 12;

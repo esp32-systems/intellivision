@@ -199,6 +199,15 @@ static inline int32_t Output(PSG *p) {
  * @brief      The next output sample : the ticks since the last, averaged, the enabled chips
  *             added.
  */
+static PSGEXTRA extraSource = NULL;
+
+/**
+ * @brief      Another sound to mix in (the Intellivoice) : NULL for none.
+ */
+void PSGSetExtraSource(PSGEXTRA source) {
+    extraSource = source;
+}
+
 void PSGGetSample(int16_t *left,int16_t *right) {
     tickFraction += tickStep;
     int ticks = tickFraction >> 16;
@@ -212,6 +221,9 @@ void PSGGetSample(int16_t *left,int16_t *right) {
         }
     }
     int32_t s = (ticks > 0) ? total / ticks : 0;
+    PSGEXTRA extra = extraSource;
+    if (extra != NULL) s += extra(sampleRate) / 2;                                  // (Speech is full scale.)
     if (s > 32767) s = 32767;                                                       // Two chips can go over.
+    if (s < -32768) s = -32768;
     *left = *right = (int16_t)s;
 }

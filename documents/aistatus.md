@@ -30,7 +30,8 @@ Notes for picking the work up later.
 
 - MAME runs ~8% more instructions a frame than we do (Snafu idle loop 52 passes vs 48) with the same frame length and more stall : its CP1610 cycle counts must be lower than the documented ones ours use. Not followed; jzIntv is the timing reference.
 - Shift/SWAP S-flag (from bit 7) not yet confirmed.
-- Stage 11 next (Intellivoice).
+- STIC speed-up (20 Dec) : cards a row at a time, border by runs, MOBs in small bit boxes (internal RAM), frames swapped not copied. tools/sticcheck.sh (23 games, -skip, 900 frames : trace + picture hashes) identical before and after. PC flat out 41 -> 114 MHz equivalent ; board flat out 1.49 -> 7.29 MHz (8.1x real). -frames now stops exactly (was checked only every 10ms slice : traces were not repeatable). control.py skips log lines before a reply ; the board turns its log on again after 10s with no command, so poll (STATUS) at least that often when measuring.
+- Stage 11 in progress (Intellivoice) : library/sp0256 (SP0256 + SPB640, own code), -voice <file> (default voice.bin ; none : no Intellivoice), -speech <file> (10 kHz speech alone), PSGSetExtraSource mixes it in. Reference : jzIntv -v1 -V<prefix> writes the voice WAVs (MAME's -wavwrite leaves the Intellivoice out). B-17 Bomber "Mattel Electronics presents" identical to jzIntv for 262 samples ; then a small amplitude difference at the next instruction, being looked at. Not yet on the board.
 
 ## Tools (tools/)
 

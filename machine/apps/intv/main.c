@@ -42,7 +42,9 @@ static uint8_t memoryType[0x10000];                                             
 static uint8_t gromData[2048];
 static uint8_t gramData[512];
 static FILE *traceFile = NULL;                                                      // -trace : every instruction.
-static FILE *soundFile = NULL;                                                      // -sound : the PSG, in emulated time.
+static FILE *soundFile = NULL;
+static FILE *speechFile = NULL;                                                     // -speech : the Intellivoice, 10 kHz.
+static uint32_t speechSamples = 0;                                                      // -sound : the PSG, in emulated time.
 static uint32_t soundSamples = 0;
 #define SOUND_FILE_RATE (44100)
 
@@ -159,6 +161,8 @@ uint16_t CPURead(uint16_t address) {
             if (address == 0x1FE) PSGSetPortInput(0,0,ReadController(1));           // Right
             if (address == 0x1FF) PSGSetPortInput(0,1,ReadController(0));           // Left
             return PSGRead(0,address & 15);                                         // The console's PSG.
+        case MEM_VOICE:
+            return SPKRead(address & 1,now);                                        // The Intellivoice.
         case MEM_GROM:
             return STICGraphicsAvailable(now) ? (0xFF00 | gromData[address & 0x7FF]) : 0xFFFF;   // The upper byte floats high.
         case MEM_GRAM:
@@ -188,6 +192,9 @@ void CPUWrite(uint16_t address,uint16_t data) {
             break;
         case MEM_PSG:
             PSGWrite(0,address & 15,data & 0xFF);                                   // The console's PSG.
+            break;
+        case MEM_VOICE:
+            SPKWrite(address & 1,data,now);                                         // The Intellivoice.
             break;
         case MEM_GRAM:
             if (STICGraphicsAvailable(now)) gramData[address & 0x1FF] = data & 0xFF;
@@ -230,9 +237,31 @@ static void SoundUpdate(void) {
 }
 
 /**
+ * @brief      A 16 bit mono WAV header, at the start of a file (again at the end, with the size).
+ */
+static void WavHeader(FILE *f,uint32_t rate,uint32_t samples) {
+    uint32_t h[11] = { 0x46464952,36 + samples * 2,0x45564157,0x20746D66,16,
+                       0x00010001,rate,rate * 2,0x00100002,0x61746164,samples * 2 };
+    fseek(f,0,SEEK_SET);
+    for (int i = 0;i < 11;i++)
+        for (int b = 0;b < 4;b++) fputc((h[i] >> (b * 8)) & 0xFF,f);
+    fseek(f,0,SEEK_END);
+}
+
+/**
+ * @brief      -speech : each 10 kHz Intellivoice sample, to the file.
+ */
+static void SpeechTap(int16_t sample) {
+    if (speechFile == NULL) return;
+    fputc(sample & 0xFF,speechFile);fputc((sample >> 8) & 0xFF,speechFile);
+    speechSamples++;
+}
+
+/**
  * @brief      Close the -trace and -sound files (the WAV's header finished).
  */
 static void CloseFiles(void) {
+    if (speechFile != NULL) { WavHeader(speechFile,SPK_SAMPLE_RATE,speechSamples);fclose(speechFile);speechFile = NULL; }
     if (traceFile != NULL) { fclose(traceFile);traceFile = NULL; }
     if (soundFile != NULL) { SoundHeader();fclose(soundFile);soundFile = NULL; }
 }
@@ -290,6 +319,7 @@ static int RunSlice(void) {
         if (skipPatched && cpu1610.r[7] == SKIP_AFTER) SkipRestore();               // -skip : past the title.
     }
     cpu1610.cycles += STICUpdate(cpu1610.cycles);                                   // The CPU stopped, fetching cards.
+    SPKUpdate(cpu1610.cycles);                                                      // The Intellivoice, up to now.
     SoundUpdate();
     return (int)(cpu1610.cycles - start);
 }
@@ -342,6 +372,9 @@ static bool StartMachine(int argc,char *argv[]) {
     if (!LDRHasCartridge()) loaded = false;                                         // No cartridge : nothing to run.
     CPUReset();
     PSGReset();
+    SPKSetup(LDRVoiceROM(),CPU_CLOCK_HZ);                                           // The Intellivoice, if its ROM
+    SPKReset(cpu1610.cycles);                                                       // is there.
+    if (SPKIsFitted()) MEMSetType(0x0080,0x0081,MEM_VOICE);
     STICSetMemory(&memory[0x200],gromData,gramData);
     STICReset(cpu1610.cycles);
     fast = Flag(optionCount,optionList,"-fast");
@@ -361,7 +394,7 @@ static bool StartMachine(int argc,char *argv[]) {
 //      The machine options : the ones kept, and that the menu carries on to the next
 //      cartridge. The same as control.py's MACHINE_OPTIONS (and help.txt).
 //
-static const char *valueOptions[] = { "-exec","-grom","-cart","-map",NULL };
+static const char *valueOptions[] = { "-exec","-grom","-voice","-cart","-map",NULL };
 static const char *flagOptions[] = { "-fast","-skip",NULL };
 
 /**
@@ -481,6 +514,12 @@ int MAINPROGRAM(int argc,char *argv[]) {
         PSGSetSampleRate(SOUND_FILE_RATE);
         SoundHeader();
     }
+    const char *speech = Option(argc,argv,"-speech");                               // -speech <file> : the Intellivoice
+    if (speech != NULL && (speechFile = fopen(speech,"wb")) != NULL) {              // alone, at 10 kHz.
+        WavHeader(speechFile,SPK_SAMPLE_RATE,0);
+        SPKSetTap(SpeechTap);
+    }
+    PSGSetExtraSource(SPKGetSample);                                                // The Intellivoice, with the PSG.
     const char *frames = Option(argc,argv,"-frames");                               // -frames <n> : stop after n frames.
     uint64_t frameLimit = (frames != NULL) ? strtoull(frames,NULL,10) : 0;
 
@@ -497,13 +536,15 @@ int MAINPROGRAM(int argc,char *argv[]) {
             uint32_t start = COMClock();
             do {
                 RunSlice();
-            } while (COMClock() - start < 10 && COMAppRunning());
+            } while (COMClock() - start < 10 && COMAppRunning() &&
+                     (frameLimit == 0 || STICFrameCount() < frameLimit));              // (-frames : exactly.)
         } else {                                                                    // At CPU_CLOCK_KHZ : cycles for the
             uint32_t now = COMClock();                                              // time passed.
             budget += (now - lastClock) * CPU_CLOCK_KHZ;
             lastClock = now;
             if (budget > 20 * CPU_CLOCK_KHZ) budget = 20 * CPU_CLOCK_KHZ;           // No catching up after a stall.
-            while (budget > 0 && COMAppRunning()) budget -= RunSlice();
+            while (budget > 0 && COMAppRunning() && (frameLimit == 0 || STICFrameCount() < frameLimit))
+                budget -= RunSlice();
         }
         if (frameLimit != 0 && STICFrameCount() >= frameLimit) {
             #ifdef RUNTIME

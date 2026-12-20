@@ -15,7 +15,7 @@
 #
 # *******************************************************************************************
 
-set(LIBRARY_PARTS common display usb psram keyboard hid stic cpu1610 ay8914 sound storage control)
+set(LIBRARY_PARTS common display usb psram keyboard hid stic cpu1610 ay8914 sp0256 sound storage control)
 
 set(LIBRARY_SOURCES "")
 set(LIBRARY_INCLUDES include)

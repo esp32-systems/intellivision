@@ -115,6 +115,34 @@ static const char *Option(int argc,char *argv[],const char *option,const char *d
 //
 // *******************************************************************************************
 
+//
+//      The Intellivoice resident ROM (SP0256-012, 2048 bytes) : -voice <file>, default
+//      voice.bin. If there is none there is no Intellivoice ; -voice none leaves it out.
+//
+static uint8_t voiceRom[2048];
+static bool hasVoice = false;
+
+static void LoadVoice(int argc,char *argv[]) {
+    hasVoice = false;
+    const char *voice = Option(argc,argv,"-voice",NULL);
+    if (voice != NULL && strcmp(voice,"none") == 0) return;
+    int32_t size = ReadFile(voice != NULL ? voice : "voice.bin");
+    if (size < 0) {
+        if (voice != NULL) LOG("Can't open the Intellivoice ROM %s",voice);
+        return;
+    }
+    if (size != (int32_t)sizeof(voiceRom)) { LOG("The Intellivoice ROM must be 2048 bytes : -voice <file>");return; }
+    memcpy(voiceRom,fileData,sizeof(voiceRom));
+    hasVoice = true;
+}
+
+/**
+ * @return     The Intellivoice ROM, NULL if there is no Intellivoice.
+ */
+const uint8_t *LDRVoiceROM(void) {
+    return hasVoice ? voiceRom : NULL;
+}
+
 static bool LoadSystem(int argc,char *argv[]) {
     const char *exec = Option(argc,argv,"-exec","exec.bin");
     int32_t size = ReadFile(exec);
@@ -124,6 +152,7 @@ static bool LoadSystem(int argc,char *argv[]) {
     size = ReadFile(grom);
     if (size != 0x800) { LOG("The GROM (%s) must be 2048 bytes : -grom <file>",grom);return false; }
     for (int i = 0;i < 0x800;i++) MEMStoreGROM(i,fileData[i]);
+    LoadVoice(argc,argv);
     return true;
 }
 

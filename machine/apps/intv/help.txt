@@ -1,5 +1,7 @@
   -exec <file>     the Exec ROM (8192 bytes) ; exec.bin if not given
   -grom <file>     the GROM (2048 bytes) ; grom.bin if not given
+  -voice <file>    the Intellivoice ROM (SP0256-012, 2048 bytes) ; voice.bin if not
+                   given. With no ROM there is no Intellivoice ; -voice none : none
   -cart <file>     the cartridge : .rom (Intellicart), or .bin / .int (with a .cfg
                    beside it, if there is one) ; cart.rom, cart.bin or cart.int if
                    not given
@@ -12,8 +14,9 @@
   -frames <n>      stop after n frames
   -trace <file>    write every instruction, with the registers, to a file
   -sound <file>    write the sound to a WAV file, in emulated time (with -headless)
+  -speech <file>   write the Intellivoice alone to a WAV file, at its 10 kHz
 
-  scripts/control.py takes -exec, -grom, -cart, -map, -fast and -skip too : it uploads the
+  scripts/control.py takes -exec, -grom, -voice, -cart, -map, -fast and -skip too : it uploads the
   files and starts them, on the board or here (with -control). Keep the two in step.
 
   F7 opens the cartridge menu : the storage's /carts (tools/sdcard.py makes it).

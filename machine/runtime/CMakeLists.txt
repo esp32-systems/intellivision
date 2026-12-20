@@ -43,6 +43,7 @@ include_directories(${LIBDIR}/hid/include)
 include_directories(${LIBDIR}/stic/include)
 include_directories(${LIBDIR}/cpu1610/include)
 include_directories(${LIBDIR}/ay8914/include)
+include_directories(${LIBDIR}/sp0256/include)
 include_directories(${LIBDIR}/sound/include)
 include_directories(${LIBDIR}/storage/include)
 include_directories(${LIBDIR}/control/include)
@@ -89,7 +90,7 @@ file(GLOB_RECURSE INPUT_LIB "${LIBDIR}/keyboard/src/*.[csS]" "${LIBDIR}/hid/src/
 file(GLOB_RECURSE VIDEO_LIB "${LIBDIR}/stic/src/*.[csS]")
 file(GLOB_RECURSE CPU_LIB "${LIBDIR}/cpu1610/src/*.[csS]")
 file(GLOB_RECURSE CONTROL_LIB "${LIBDIR}/control/src/*.[csS]")
-file(GLOB_RECURSE SOUND_LIB "${LIBDIR}/sound/src/*.[csS]" "${LIBDIR}/ay8914/src/*.[csS]")
+file(GLOB_RECURSE SOUND_LIB "${LIBDIR}/sound/src/*.[csS]" "${LIBDIR}/ay8914/src/*.[csS]" "${LIBDIR}/sp0256/src/*.[csS]")
 
 add_executable(runtime 
     ${APP_TOP_SOURCES} ${APP_SOURCES} ${APP_LIBRARY} ${RUNTIME_SOURCES}

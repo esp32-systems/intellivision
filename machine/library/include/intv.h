@@ -21,5 +21,6 @@
 #include "video_module.h"                                                           // STIC
 #include "cpu_module.h"                                                             // CP1610 CPU
 #include "psg_module.h"                                                             // AY-3-8914 PSG
+#include "speech_module.h"                                                          // SP0256 Intellivoice
 #include "sound_module.h"                                                           // Sound output
 #include "control_module.h"                                                         // control.py, over the serial link

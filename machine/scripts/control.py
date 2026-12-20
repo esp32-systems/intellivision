@@ -47,6 +47,7 @@ CHUNK = 4096                                                                    
 MACHINE_OPTIONS = [
     ("-exec",True,"the Exec ROM (8192 bytes) ; exec.bin on the storage if not given"),
     ("-grom",True,"the GROM (2048 bytes) ; grom.bin on the storage if not given"),
+    ("-voice",True,"the Intellivoice ROM (SP0256-012, 2048 bytes) ; voice.bin on the storage if not given, none for no Intellivoice"),
     ("-cart",True,"the cartridge : .rom, or .bin / .int (with its .cfg, if there is one)"),
     ("-map",False,"where a .bin / .int with no .cfg goes, 0-6 (see help.txt)"),
     ("-fast",None,"run the CP1610 flat out"),
@@ -140,9 +141,13 @@ class Link:
         if self.verbose:
             print(">",text[:100],file = sys.stderr)
         self._Send(text.encode("latin-1") + b"\n")
-        reply = self._ReadLine(timeout)
-        if self.verbose:
-            print("<",reply[:100],file = sys.stderr)
+        deadline = time.time() + timeout
+        while True:                                                             # The board's log lines (its speed,
+            reply = self._ReadLine(max(deadline - time.time(),0.1))             # every 10s) can come first : they
+            if self.verbose:                                                    # are not the reply.
+                print("<",reply[:100],file = sys.stderr)
+            if reply.startswith("OK") or reply.startswith("ERR") or time.time() >= deadline:
+                break
         if reply.startswith("ERR"):
             raise ControlError("{0} : {1}".format(words[0],reply[4:]))
         if not reply.startswith("OK"):
@@ -262,7 +267,9 @@ def LoadMachine(link,args):
             if value:
                 options.append(option)
         elif value is not None:
-            if isFile:
+            if isFile and value == "none" and option == "-voice":               # No Intellivoice : no file.
+                name = value
+            elif isFile:
                 name = Upload(storage,value)
                 if option == "-cart":                                           # Its .cfg, if it has one.
                     cfg = os.path.splitext(value)[0] + ".cfg"

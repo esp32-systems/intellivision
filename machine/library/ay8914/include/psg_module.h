@@ -27,5 +27,7 @@ APIX void PSGWrite(int chip,int reg,uint8_t data);                              
 APIX uint8_t PSGRead(int chip,int reg);
 APIX void PSGSetPortInput(int chip,int port,uint8_t value);                         // What is on port 0 (A) or 1 (B).
 void PSGSetSampleRate(int rate);                                                    // The output's samples a second.
+typedef int16_t (*PSGEXTRA)(int rate);                                              // Another sound (the Intellivoice),
+void PSGSetExtraSource(PSGEXTRA source);                                            // mixed in : its next sample at rate.
 void PSGGetSample(int16_t *left,int16_t *right);                                    // The next sample, the enabled chips
                                                                                     // mixed (mono : both the same).

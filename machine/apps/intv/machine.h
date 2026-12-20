@@ -27,6 +27,7 @@ typedef enum {
     MEM_STIC,                                                                       // STIC registers ($0000-$003F)
     MEM_STIC_ALIAS,                                                                 // STIC aliases : the STIC sees them, reads $FFFF
     MEM_PSG,                                                                        // PSG ($01F0-$01FF)
+    MEM_VOICE,                                                                      // Intellivoice ($0080-$0081)
     MEM_GROM,                                                                       // GROM ($3000-$37FF)
     MEM_GRAM                                                                        // GRAM ($3800-$3FFF)
 } MEMTYPE;
@@ -39,6 +40,7 @@ void MEMStoreGROM(int offset,uint8_t data);                                     
 //      Loading (loader.c) : the Exec and GROM, and the cartridge.
 //
 bool LDRLoad(int argc,char *argv[]);
+const uint8_t *LDRVoiceROM(void);                                                   // The Intellivoice ROM, NULL : none.
 bool LDRHasCartridge(void);                                                         // The last LDRLoad had one.
 
 //
