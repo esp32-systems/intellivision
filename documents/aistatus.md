@@ -4,6 +4,8 @@ Notes for picking the work up later.
 
 ## Where things are (2026-12-20)
 
+- The project is /aux/claude/intv4 (renamed from intv3), a local git repository (branch main), synced by committing. roms/ and tools/mrom/ are not in it (.gitignore).
+
 - documents/plan.md : the stages, done in order (user, 2026-12-20 : "follow stages in order"). The user edits it : re-read it before each stage. Completed stages are put in italics the moment each is completed (1-8 so far). 10 is the F7 cartridge menu, 14 the test suite, 15 the CPU test.
 - documents/controls.md : the keyboard and gamepad controls.
 - documents/spec.md : the original Intellivision as documented (memory map, STIC, PSG, GROM, GRAM, Intellivoice; the ECS PSG, keyboard ports and UART in the map). Facts only, no design.
