@@ -5,8 +5,8 @@ Notes for picking the work up later.
 ## Where things are (2026-12-20)
 
 - The project is /aux/claude/intv4 (renamed from intv3), a local git repository (branch main), synced by committing. roms/ and tools/mrom/ are not in it (.gitignore).
-- documents/plan.md : the stages, done in order. The user edits it : re-read it before each stage. Completed stages are put in italics the moment each is completed. Stages 1-14 are done. Next : 15 test suite (frame and audio hashes, references from MAME, checked by eye), 16 enhancements (documents/enhancements.md : section 1 CPU, to be completed), 17 CPU test.
-- documents/ : controls.md (keyboard, gamepads, F7 menu, ECS keyboard) ; spec.md (the original hardware, facts only) ; badwrites.md (stage 12) ; zero.md ($00-$FF addresses not written) ; enhancements.md.
+- documents/plan.md : the stages, done in order. The user edits it : re-read it before each stage. Completed stages are put in italics the moment each is completed. Stages 1-14 are done. Next : 15 test suite (frame and audio hashes, references from MAME, checked by eye), 16 CPU test.
+- documents/ : controls.md (keyboard, gamepads, F7 menu, ECS keyboard) ; spec.md (the original hardware, facts only) ; badwrites.md (stage 12) ; zero.md ($00-$FF addresses not written).
 - roms/ : the Exec, GROM, voice.bin, system ROMs and the cartridges, simple lower case names (roms/names.txt maps them to the originals). The five Intellicart bank switching demos were moved out to /aux/claude/intv4-removed-roms (user).
 - Code (framework from eloise) : machine/library/cpu1610 (CP1610, disassembler), stic, ay8914 (two PSGs), sp0256 (Intellivoice) ; machine/apps/intv : main.c (memory map, bus, main loop, options), loader.c, ecs.c, menu.c, builtin.c, cartmaps.c. Build : make -C machine/apps/intv emulator -> build/intv ; board : make compile / make upload in machine/apps/intv.
 - The board runs the stage 11 firmware (not flashed since). The SD card : exec.bin, grom.bin, voice.bin, system/, carts/<a-b c-d e-h i-l m n-r s t-z> (still has the bank demos and any .cfg files), intv.load = B-17 Bomber.
@@ -55,7 +55,6 @@ Notes for picking the work up later.
 
 ## Open
 
-- What "double system" means (see the questions in plan.md).
 - Unconfirmed in spec.md : the Width column ; Intellivoice LRQ polarity ; what the Intellivoice uses $0700-$0CFF for.
 - Intellicart bank switching is not emulated.
 - The SD card still has the bank demos and the old layout ; re-upload when the user asks.

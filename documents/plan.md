@@ -1,8 +1,6 @@
 # Plan
 
-A double system Intellivision emulator. Completed stages will be in italics.
-
-"Double system" is taken to mean one emulator with two modes: the original Intellivision, and an Intellivision III mode. Please correct this if you meant something else.
+An emulator of the original Intellivision. Completed stages will be in italics.
 
 ## Basis
 
@@ -29,7 +27,6 @@ A double system Intellivision emulator. Completed stages will be in italics.
 13. *Second PSG and UART: the ECS's AY-3-8914 at $00F0–$00FF (its ports for the extra controllers / keyboard) and the UART at $00E0–$00E3.*
 14. *ECS keyboard: its key matrix on the second PSG's ports at $00FE–$00FF, from the PC or USB keyboard.*
 15. Test suite: frame hashes and audio hashes for a fixed list of ROMs after N frames. Reference values are taken from MAME runs and checked by eye.
-16. Specify the enhancements and discuss backwards compatibility.
-17. CPU test: a testcpu app runs instruction tests (tools/cputest.asm) on the PC and the board, checked against MAME traces.
+16. CPU test: a testcpu app runs instruction tests (tools/cputest.asm) on the PC and the board, checked against MAME traces.
 
 ## 
