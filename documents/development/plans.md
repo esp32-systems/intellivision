@@ -18,7 +18,7 @@ The owner asked on the same day for it to be stock only. The Intellivoice and th
 
 ### Put off till later
 
-- **The ROMs are in older commits**, in `builtin.c`. If this is ever published, it needs either a new history or that one rewritten.
+- **The ROMs were in older commits**, in `builtin.c`. They came out of the whole history on 25th December 2026.
 
 ---
 
