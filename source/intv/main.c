@@ -133,7 +133,8 @@ int MAINPROGRAM(void) {
     DBGSetIdle(CTLUpdate);                                                          // Commands work in the debugger too.
     #endif
     LOG("Intellivision running : Print Screen the menu, Scroll Lock the debugger");
-    if (INVGetCartridge() == NULL && framesOption == 0) MENOpenCartridges();
+    if (INVGetCartridge() == NULL && framesOption != 0) { LOG("There is no cartridge, so there are no frames to run");return 1; }
+    if (INVGetCartridge() == NULL) MENOpenCartridges();
     while (COMAppRunning()) {
         PROFILE_START();
         CTLUpdate();                                                                // Commands from control.py
