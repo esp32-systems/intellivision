@@ -30,10 +30,6 @@ managed_components/
 *.map
 *.dis
 #
-#       Assembler kept from compiles to look at (the Action! benchmarks).
-#
-*.asm.temp
-#
 #       Python.
 #
 __pycache__/
@@ -48,17 +44,11 @@ __pycache__/
 .DS_Store
 Thumbs.db
 #
-#       Programs assembled into the runtime's storage (run/hello.sh).
+#       The PC version's SD card, with the cartridges, and where it was before.
 #
-source/runtime/storage/*.bin
+disks/
+source/runtime/storage/
 #
-#       Work files of the tools (traces), and the runtime's storage (make run).
+#       The games' ROMs, the manuals and the papers are not free to publish (documents/development/sources.md).
 #
-tools/work/
-machine/runtime/storage/
-#
-#       ROM images (commercial and homebrew cartridges, the Exec, GROM and BIOS) : test
-#       material kept beside the code, not in the repository.
-#
-roms/
-tools/mrom/
+documents/reference/

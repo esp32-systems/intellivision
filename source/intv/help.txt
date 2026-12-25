@@ -1,0 +1,26 @@
+  -cart <file>     the cartridge : .int or .bin (its layout is found by its CRC), or .rom
+  -load <file>     the same
+  -exec <file>     another Exec (8192 bytes), not /roms/intv/exec.bin
+  -skip            go past the title screen, without a key
+  -noecs           no ECS hardware (its keyboard, second sound chip, 2K RAM and UART)
+  -novoice         no Intellivoice
+  -speed <n>       run at n times the speed (1-16) ; 0, or max, is flat out
+  -frames <n>      run for n frames (59.92 a second), then close
+  -screenshot <file>   save the display, as a PPM file on the PC, when it closes
+  -dump <file>     save the memory, registers and picture when it closes
+For tests :
+  -autoplay        press the controls in a fixed pattern, to get into games
+  -ecskey <key>    hold an ECS key down : a-z, 0-9, , . ; space enter esc shift ctrl up down left right
+  -trace <file>    write every instruction, with the registers
+  -sound <file>    write the sound as a WAV, in the machine's time (it isn't heard)
+  -speech <file>   write the Intellivoice alone, at its 10 kHz
+  -badwrites <file>    list the writes to nothing or to ROM, from $1000 up
+  -writemap <file>     list the writes to $0000-$00FF
+  -watchwrite <hex>    count the writes to an address, in the log
+The left controller : 0-9, - Clear and = Enter are its keypad, WASD its disc (with Shift, Ctrl or Alt, one
+step clockwise), I the top button, M and K the lower left and right, J Enter ; or gamepad 1. The right
+one : gamepad 2. The keyboard is the ECS's too.
+Print Screen (or F12) the menu, Scroll Lock the debugger, Ctrl-F12 turbo, Ctrl-Escape reset.
+Files are on the storage, or the PC (a name that is a file in the current directory, or a
+full path).
+Example : intv -cart game.int
