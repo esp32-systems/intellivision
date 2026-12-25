@@ -12,7 +12,7 @@ The owner asked for each system to be brought up to `common/reference.md`.
 - [x] The documents, `LICENSE`, `NOTICE`, and GitHub's build
 - [x] 228 cartridges compared, before and after, on the PC
 - [x] Built for the board
-- [ ] Tried on the board, and its speed measured
+- [x] Tried on the board, and its speed measured
 
 The owner asked on the same day for it to be stock only. The Intellivoice and the ECS's hardware stay.
 
