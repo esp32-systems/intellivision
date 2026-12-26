@@ -24,6 +24,7 @@
 //                                      words, and their low bytes as characters
 //
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "common_module.h"
@@ -77,6 +78,25 @@ static void _Register(int col,int row,const char *name,uint32_t value,int digits
 }
 
 /**
+ * @brief      Lower case, but for hex numbers : after $ or &, or ending in h, or a segment before a colon.
+ */
+static void _LowerCase(char *p) {
+    while (*p != '\0') {
+        if (!isalnum((unsigned char)*p)) {
+            const bool isHex = *p == '$' || *p == '&';
+            p++;
+            while (isHex && isxdigit((unsigned char)*p)) p++;
+            continue;
+        }
+        char *end = p,*digits = p;
+        while (isalnum((unsigned char)*end)) end++;
+        while (isxdigit((unsigned char)*digits)) digits++;
+        const bool isHex = (digits == end - 1 && *digits == 'h' && end - p > 2) || (digits == end && end - p == 4 && *end == ':');
+        for (;p < end;p++) if (!isHex) *p = tolower((unsigned char)*p);
+    }
+}
+
+/**
  * @brief      Fill the grid with the debugger screen.
  */
 void DBGDrawScreen(void) {
@@ -95,6 +115,7 @@ void DBGDrawScreen(void) {
         bool isPC = (a == r[7]);
         _Hex(0,row,a,4,isPC ? DBG_HIGHLIGHT : DBG_ADDRESS,((int32_t)a == dbg.breakpoint) ? DBG_BREAKPOINT : DBG_BACKGROUND);
         int size = CPUDisassemble(a,dbgPeek,buffer);
+        _LowerCase(buffer);
         buffer[CODE_WIDTH] = '\0';
         _Text(8,row,buffer,isPC ? DBG_HIGHLIGHT : DBG_DATA,DBG_BACKGROUND);
         a = (a + size) & 0xFFFF;
